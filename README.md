@@ -251,9 +251,57 @@ Validation accuracy, which chose the best prompt:
   and verify the result. Each prompt fixes its own model's mistakes, so a
   prompt optimized for one model should not be assumed to help another.
 
+## Optimize a system prompt with OPRO
+
+`scripts/opro_optimize.py` searches for a system prompt with
+[OPRO](https://arxiv.org/abs/2309.03409) (Yang et al., 2023) instead of
+reflection. It uses the same categories, splits, BFCL scoring and score
+formula as the GEPA script, so the two methods can be compared directly. The
+difference is what the optimizer model sees: GEPA reads individual failure
+traces and checker messages, while OPRO sees only earlier prompts and their
+scores, plus a few task examples.
+
+```text
+Start:
+    pick a fixed scoring set: --score-per-category TRAIN questions per category (default 16)
+    no prompt → score on the scoring set → first entry in the trajectory
+
+Repeat --rounds times (default 5):
+
+    1. Meta-prompt = top --max-history prompts with scores, lowest first (default 20)
+                   + --exemplars TRAIN questions with expected behavior (default 3)
+    2. Optimizer model writes --candidates new prompts at temperature 1 (default 8)
+    3. Score each new prompt on the scoring set and add it to the trajectory
+
+Final:
+    top --finalists train-scored prompts (default 3) → score on VAL
+    best VAL score > no prompt + --promotion-margin (default 0.02)? → chosen prompt
+    TEST with no prompt  vs.  TEST with chosen prompt
+    → output/opro/<model>/report.json and output/opro/<model>/log.txt
+```
+
+```bash
+.venv/bin/python -m scripts.opro_optimize --model GLM-5.3 --rounds 5 --candidates 8 --regression-penalty 0.5
+```
+
+With the defaults, each round scores 8 prompts on 32 questions (256 rollouts),
+which is more than a GEPA round, so start with fewer rounds or candidates.
+Results are written under `output/opro/` and never overwrite the GEPA results
+in `output/<model>/`.
+
+Every finished rollout and optimizer reply is saved immediately to
+`output/opro/<model>/checkpoint.jsonl`. If the run stops (for example, the VPN
+drops), rerun the same command: saved work is replayed instead of sent to ARC
+again, and the replayed replies regenerate the same candidate prompts, so the
+run continues where it stopped. Only rollouts that were in flight are redone.
+To start over, delete `output/opro/<model>/`. As with GEPA, report these scores separately from the
+official leaderboard numbers.
+
 ## Test a direct ARC chat request
 
-The standalone API example uses the same `.env` configuration:
+ARC accepts API requests only from the VT campus network or VPN; elsewhere
+every call returns HTTP 403. The standalone API example uses the same `.env`
+configuration:
 
 ```bash
 .venv/bin/python arc_llm_example.py
