@@ -318,6 +318,30 @@ Full GEPA validation accuracy, which chose the best prompt:
 - At equal cost, neither search method is clearly better: the differences are
   within a few test examples and each method was run with one seed.
 
+#### gpt-oss-120b with DeepSeek-V4.1-Flash as the reflection model
+
+To test whether gpt-oss-120b failed because it writes weak prompts as the
+reflection model, it was optimized again with DeepSeek-V4.1-Flash rewriting the
+prompt (1328 rollouts, 8 full validation runs). Results are in
+[output/gpt-oss-120b-gepa-reflect-DeepSeek/](./output/gpt-oss-120b-gepa-reflect-DeepSeek/).
+
+```bash
+.venv/bin/python -m scripts.gepa_full --model gpt-oss-120b --reflection-model DeepSeek-V4.1-Flash
+```
+
+| Reflection model | Split | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | --- | ---: | ---: |
+| gpt-oss-120b | Test | 70.00% → 68.75% | 89.58% → 92.71% |
+| DeepSeek-V4.1-Flash | Test | 70.00% → 76.25% | 88.54% → 93.75% |
+| gpt-oss-120b | Validation | 47.50% → 70.00% | 91.67% → 95.83% |
+| DeepSeek-V4.1-Flash | Validation | 52.50% → 62.50% | 93.75% → 97.92% |
+
+- With DeepSeek writing the prompt, gpt-oss-120b improved on both test
+  categories (+5 and +5 correct examples, against −1 and +3), and the
+  validation and test gains agree instead of the earlier overfitting.
+- Re-running the test split with the same prompt moved multi-turn accuracy by
+  3–5 examples, so this +10 gain is suggestive but not conclusive from one run.
+
 ## Test a direct ARC chat request
 
 The standalone API example uses the same `.env` configuration:
