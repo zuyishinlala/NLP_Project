@@ -25,6 +25,7 @@ from gepa.strategies.instruction_proposal import InstructionProposalSignature
 from core.config import PROJECT_ROOT, load_settings
 from llm.client import configure_bfcl_client, create_arc_client
 from scripts.gepa_optimize import (
+    CATEGORIES,
     GENERAL_RULES_PROMPT,
     SEED,
     BFCLSystemPromptAdapter,
@@ -135,10 +136,12 @@ def run_gepa(bfcl, reflection_lm, train, val, budget, minibatch_size, use_merge=
         seed=seed,
     )
 
+    categories = tuple(dict.fromkeys(example["category"] for example in val))
+
     def val_accuracy(index):
         # val_subscores maps each validation example's position to its 0/1 score.
         scores = result.val_subscores[index]
-        return category_accuracy([{"category": val[i]["category"], "score": scores[i]} for i in scores])
+        return category_accuracy([{"category": val[i]["category"], "score": scores[i]} for i in scores], categories)
 
     return result.best_candidate[COMPONENT], val_accuracy(0), val_accuracy(result.best_idx), result
 
@@ -153,10 +156,16 @@ def main():
     parser.add_argument("--no-merge", action="store_true", help="Turn off merging of two prompts.")
     parser.add_argument("--with-program", action="store_true",
                         help="Also search an AutoIndex representation program alongside the prompt.")
+    parser.add_argument("--categories", nargs="+", default=list(CATEGORIES),
+                        help="BFCL categories to optimize on (default: multi_turn_base irrelevance).")
+    parser.add_argument("--output-suffix", default="",
+                        help="Appended to the run folder, e.g. -all5, so a new run never overwrites a saved one.")
     parser.add_argument("--workers", type=int, default=5, choices=range(1, 11))
     args = parser.parse_args()
 
-    run_dir = PROJECT_ROOT / "output" / f"{args.model}-gepa{'-autoindex' if args.with_program else ''}"
+    categories = tuple(args.categories)
+    run_dir = (PROJECT_ROOT / "output"
+               / f"{args.model}-gepa{'-autoindex' if args.with_program else ''}{args.output_suffix}")
     run_dir.mkdir(parents=True, exist_ok=True)
 
     settings = load_settings()
@@ -164,7 +173,7 @@ def main():
     client = create_arc_client(settings).with_options(timeout=600, max_retries=1)
     reflection_model = args.reflection_model or args.model
 
-    train, val, test = load_examples()
+    train, val, test = load_examples(categories)
     print(f"Split sizes: train={len(train)} val={len(val)} test={len(test)}")
     bfcl = BFCLSystemPromptAdapter(args.model, args.workers)
 
@@ -176,11 +185,12 @@ def main():
 
     code = result.best_candidate.get(PROGRAM, IDENTITY_PROGRAM)
     program = compile_program(code) if code != IDENTITY_PROGRAM else None
-    baseline_test = category_accuracy(bfcl.evaluate(test, ""))
-    optimized_test = (category_accuracy(bfcl.evaluate(test, best, program=program))
+    baseline_test = category_accuracy(bfcl.evaluate(test, ""), categories)
+    optimized_test = (category_accuracy(bfcl.evaluate(test, best, program=program), categories)
                       if best or program else baseline_test)
     report = {
         "model": args.model,
+        "categories": list(categories),
         "reflection_model": reflection_model,
         "search": "gepa.optimize (pareto, merge=%s%s)" % (not args.no_merge, ", with program" if args.with_program else ""),
         "best_system_prompt": best,

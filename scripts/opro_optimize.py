@@ -51,6 +51,16 @@ META_PROMPT_TAIL = (
     "mention specific tasks, file names, people, or values from the examples; the prompt will "
     "be tested on different tasks. Put the new system prompt between <INS> and </INS>."
 )
+# Expected behavior of the categories added after the original runs; base and irrelevance stay as they were,
+# so meta-prompts (and the checkpoints that replay them) for the original two categories are unchanged.
+NEW_CATEGORY_BEHAVIOR = {
+    "multi_turn_miss_func": "A function the task needs is not available yet. Until it is provided, say the "
+    "step cannot be done instead of calling a different function; once it is provided, use it.",
+    "multi_turn_miss_param": "A user turn leaves out a required argument. Ask the user for it instead of "
+    "guessing or inventing a value.",
+    "multi_turn_long_context": "Tool results contain a lot of irrelevant data. Find the fields that matter "
+    "and continue the task.",
+}
 
 
 def _hash(text):
@@ -127,14 +137,22 @@ def render_exemplar(example):
     if example["category"] == "irrelevance":
         expected = "Answer in text; call no function, since none of the available functions fit."
         return f"Input: {_clip(entry['question'])}\nAvailable functions: {_clip(entry['function'])}\nExpected: {expected}"
-    return f"Input (user turns): {_clip(entry['question'])}\nExpected function calls per turn: {_clip(example['ground_truth'])}"
+    text = f"Input (user turns): {_clip(entry['question'])}\nExpected function calls per turn: {_clip(example['ground_truth'])}"
+    if example["category"] in NEW_CATEGORY_BEHAVIOR:
+        text += f"\nExpected behavior: {NEW_CATEGORY_BEHAVIOR[example['category']]}"
+    return text
 
 
-def build_meta_prompt(trajectory, exemplars, max_history=20):
+def build_meta_prompt(trajectory, exemplars, max_history=20, categories=CATEGORIES):
     # OPRO shows the top prompts in ascending order, so the best ones sit next to the instruction.
     top = sorted(trajectory, key=lambda t: t["score"])[-max_history:]
     history = "\n\n".join(f"text:\n{_shown(t['system_prompt'])}\nscore:\n{round(100 * t['score'])}" for t in top)
-    parts = [META_PROMPT_HEAD, history]
+    head = META_PROMPT_HEAD
+    extra = [NEW_CATEGORY_BEHAVIOR[c] for c in categories if c in NEW_CATEGORY_BEHAVIOR]
+    if extra:  # right after the task description, before the scored prompts
+        head = head.replace("\n\nBelow", " It is also tested on these multi-turn cases: " + " ".join(extra)
+                            + "\n\nBelow", 1)
+    parts = [head, history]
     if exemplars:
         parts.append("Below are some example tasks and the expected behavior.\n\n"
                      + "\n\n".join(render_exemplar(e) for e in exemplars))
@@ -147,9 +165,13 @@ def parse_instruction(text):
     return match.group(1).strip() if match else None
 
 
+def _categories(examples):
+    return tuple(dict.fromkeys(e["category"] for e in examples))
+
+
 def stratified_subset(examples, per_category, rng):
     subset = []
-    for category in CATEGORIES:
+    for category in _categories(examples):
         pool = [e for e in examples if e["category"] == category]
         subset.extend(rng.sample(pool, min(per_category, len(pool))))
     return subset
@@ -159,15 +181,16 @@ def optimize(adapter, optimizer_lm, train, val, rounds=5, k=8, score_per_categor
              n_exemplars=3, max_history=20, regression_penalty=0.0, finalists=3,
              promotion_margin=0.02, seed=SEED):
     rng = random.Random(seed)
+    categories = _categories(train)
     # A fixed scoring set keeps trajectory scores comparable from step to step.
     score_set = stratified_subset(train, score_per_category, rng)
-    baseline_train = category_accuracy(adapter.evaluate(score_set, ""))
+    baseline_train = category_accuracy(adapter.evaluate(score_set, ""), categories)
     trajectory = [{"system_prompt": "", "round": -1, "train_accuracy": baseline_train,
                    "score": heuristic_score(baseline_train, baseline_train, regression_penalty)}]
     history = []
     for round_idx in range(rounds):
         exemplars = rng.sample(train, min(n_exemplars, len(train)))
-        meta_prompt = build_meta_prompt(trajectory, exemplars, max_history)
+        meta_prompt = build_meta_prompt(trajectory, exemplars, max_history, categories)
         seen = {t["system_prompt"] for t in trajectory}
         new = []
         for _ in range(k):
@@ -184,7 +207,7 @@ def optimize(adapter, optimizer_lm, train, val, rounds=5, k=8, score_per_categor
         print(f"Round {round_idx}: {len(new)} new prompts, best train score "
               f"{max(t['score'] for t in trajectory):.4f}", flush=True)
         for text in new:
-            accuracy = category_accuracy(adapter.evaluate(score_set, text))
+            accuracy = category_accuracy(adapter.evaluate(score_set, text), categories)
             scored = {"system_prompt": text, "round": round_idx, "train_accuracy": accuracy,
                       "score": heuristic_score(accuracy, baseline_train, regression_penalty)}
             trajectory.append(scored)
@@ -192,12 +215,12 @@ def optimize(adapter, optimizer_lm, train, val, rounds=5, k=8, score_per_categor
             print(f"  candidate train score {scored['score']:.4f} {accuracy}", flush=True)
 
     # Train scores were what the optimizer climbed, so pick the final prompt on validation.
-    baseline_val = category_accuracy(adapter.evaluate(val, ""))
+    baseline_val = category_accuracy(adapter.evaluate(val, ""), categories)
     best = {"system_prompt": "", "val_accuracy": baseline_val,
             "score": heuristic_score(baseline_val, baseline_val, regression_penalty)}
     top = sorted((t for t in trajectory if t["system_prompt"]), key=lambda t: t["score"])[-finalists:]
     for t in reversed(top):
-        accuracy = category_accuracy(adapter.evaluate(val, t["system_prompt"]))
+        accuracy = category_accuracy(adapter.evaluate(val, t["system_prompt"]), categories)
         t["val_accuracy"] = accuracy
         t["val_score"] = heuristic_score(accuracy, baseline_val, regression_penalty)
         print(f"Finalist val score {t['val_score']:.4f} {accuracy}", flush=True)
@@ -222,11 +245,16 @@ def main():
     parser.add_argument("--promotion-margin", type=float, default=0.02,
                         help="Validation gain over no prompt needed to choose a finalist.")
     parser.add_argument("--temperature", type=float, default=1.0, help="Optimizer sampling temperature.")
+    parser.add_argument("--categories", nargs="+", default=list(CATEGORIES),
+                        help="BFCL categories to optimize on (default: multi_turn_base irrelevance).")
+    parser.add_argument("--output-suffix", default="",
+                        help="Appended to the run folder, e.g. -all5, so a new run never reuses a saved checkpoint.")
     parser.add_argument("--workers", type=int, default=5, choices=range(1, 11))
     args = parser.parse_args()
 
+    categories = tuple(args.categories)
     # Separate from output/<model>/ so OPRO runs never overwrite GEPA results.
-    run_dir = PROJECT_ROOT / "output" / "opro" / args.model
+    run_dir = PROJECT_ROOT / "output" / "opro" / f"{args.model}{args.output_suffix}"
     run_dir.mkdir(parents=True, exist_ok=True)
     log = open(run_dir / "log.txt", "a", encoding="utf-8")  # append, so a resumed run keeps the earlier log
     sys.stdout, sys.stderr = _Tee(sys.stdout, log), _Tee(sys.stderr, log)
@@ -248,7 +276,7 @@ def main():
             print(f"  optimizer reply was empty (finish_reason={response.choices[0].finish_reason})", flush=True)
         return content or ""
 
-    train, val, test = load_examples()
+    train, val, test = load_examples(categories)
     print(f"Split sizes: train={len(train)} val={len(val)} test={len(test)}")
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
     checkpoint = Checkpoint(run_dir / "checkpoint.jsonl")
@@ -264,11 +292,13 @@ def main():
         promotion_margin=args.promotion_margin,
     )
 
-    baseline_test = category_accuracy(adapter.evaluate(test, ""))
-    optimized_test = category_accuracy(adapter.evaluate(test, best["system_prompt"])) if best["system_prompt"] else baseline_test
+    baseline_test = category_accuracy(adapter.evaluate(test, ""), categories)
+    optimized_test = (category_accuracy(adapter.evaluate(test, best["system_prompt"]), categories)
+                      if best["system_prompt"] else baseline_test)
     report = {
         "method": "opro",
         "model": args.model,
+        "categories": list(categories),
         "optimizer_model": optimizer_model,
         "best_system_prompt": best["system_prompt"],
         "val_accuracy": {"baseline": baseline_val, "optimized": best["val_accuracy"]},

@@ -25,6 +25,9 @@ from llm.client import configure_bfcl_client, create_arc_client
 
 
 CATEGORIES = ("multi_turn_base", "irrelevance")
+# The multi-turn categories the original optimizer runs never trained on.
+NEW_CATEGORIES = ("multi_turn_miss_func", "multi_turn_miss_param", "multi_turn_long_context")
+ALL_CATEGORIES = CATEGORIES + NEW_CATEGORIES
 TRAIN_FRACTION, VAL_FRACTION = 0.4, 0.2  # the rest is the held-out test split
 SEED = 0
 # shortcut: traces are cut to this many characters per field, raise it if the reflection model needs more context.
@@ -502,11 +505,13 @@ def main():
                         help="Decouple reflection into Diagnose (failure clustering) -> Synthesize (prompt edits).")
     parser.add_argument("--max-prompt-chars", type=int, default=None,
                         help="Reject candidate prompts longer than this character budget.")
+    parser.add_argument("--output-suffix", default="",
+                        help="Appended to the run folder, e.g. -all5, so a new run never overwrites a saved one.")
     parser.add_argument("--workers", type=int, default=5, choices=range(1, 11))
     args = parser.parse_args()
 
     categories = tuple(args.categories)
-    suffix = "-two-stage" if args.two_stage else ""
+    suffix = ("-two-stage" if args.two_stage else "") + args.output_suffix
     run_dir = PROJECT_ROOT / "output" / f"{args.model}{suffix}"
     start_run_log(run_dir)
 

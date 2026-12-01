@@ -12,7 +12,8 @@ program), repeat and example; rerunning the same command skips saved work, so a 
 only rollouts in flight. Per-example scores stay in that file for paired tests and error analysis.
 
 Run: .venv/bin/python -m scripts.evaluate_prompts --model GLM-5.3 --repeats 3
-Writes output/eval/<model>/rollouts.jsonl, log.txt and report.json.
+Writes output/eval/<model>/rollouts.jsonl, log.txt and report.json (report-<phase>.json with --phase).
+--phase transfer / trained evaluate the other multi-turn categories; see scripts/full_dimensions.py.
 """
 
 import argparse
@@ -26,7 +27,13 @@ from concurrent.futures import ThreadPoolExecutor
 from core.config import PROJECT_ROOT, load_settings
 from llm.client import configure_bfcl_client
 from scripts.autoindex_optimize import IDENTITY_PROGRAM, compile_program
-from scripts.gepa_optimize import CATEGORIES, BFCLSystemPromptAdapter, _Tee, load_examples
+from scripts.gepa_optimize import (
+    ALL_CATEGORIES, CATEGORIES, NEW_CATEGORIES, BFCLSystemPromptAdapter, _Tee, load_examples,
+)
+
+# Run folders of methods retrained on all five categories end in this, next to the original runs.
+TRAINED_SUFFIX = "-all5"
+PHASES = {"transfer": NEW_CATEGORIES, "trained": ALL_CATEGORIES}
 
 
 def _hash(text, program=None):
@@ -44,19 +51,21 @@ def bfcl_prompt():
     return f"{classic['persona']} {classic['task']}\n\n{classic['multiturn_behavior']}"
 
 
-def load_methods(model):
-    """Named (system prompt, program code or None) pairs to evaluate; a method with no saved report is skipped."""
+def load_methods(model, suffix=""):
+    """Named (system prompt, program code or None) pairs to evaluate; a method with no saved report is skipped.
+    With suffix (e.g. TRAINED_SUFFIX), reads each method's run folder with that suffix and adds no baselines."""
     out = PROJECT_ROOT / "output"
-    methods = {"none": ("", None), "bfcl": (bfcl_prompt(), None)}
-    for method, path in (("gepa_inspired", out / model / "report.json"),
-                         ("gepa_full", out / f"{model}-gepa" / "report.json"),
-                         ("opro", out / "opro" / model / "report.json"),
-                         ("two_stage", out / f"{model}-two-stage" / "report.json"),
-                         ("autoindex", out / f"{model}-autoindex" / "report.json"),
-                         ("autoindex_transfer", out / f"{model}-autoindex-transfer" / "report.json"),
-                         ("autoindex_on_two_stage", out / f"{model}-autoindex-layered" / "report.json"),
-                         ("autoindex_on_gepa", out / f"{model}-autoindex-on-gepa" / "report.json"),
-                         ("gepa_autoindex", out / f"{model}-gepa-autoindex" / "report.json")):
+    methods = {} if suffix else {"none": ("", None), "bfcl": (bfcl_prompt(), None)}
+    for method, path in (("gepa_inspired", out / f"{model}{suffix}" / "report.json"),
+                         ("gepa_full", out / f"{model}-gepa{suffix}" / "report.json"),
+                         ("opro", out / "opro" / f"{model}{suffix}" / "report.json"),
+                         ("two_stage", out / f"{model}-two-stage{suffix}" / "report.json"),
+                         ("autoindex", out / f"{model}-autoindex{suffix}" / "report.json"),
+                         ("autoindex_transfer", out / f"{model}-autoindex-transfer{suffix}" / "report.json"),
+                         ("autoindex_on_two_stage", out / f"{model}-autoindex-layered{suffix}" / "report.json"),
+                         ("autoindex_on_gepa", out / f"{model}-autoindex-on-gepa{suffix}" / "report.json"),
+                         ("gepa_autoindex", out / f"{model}-gepa-autoindex{suffix}" / "report.json")):
+        method += suffix.replace("-", "_")
         if not path.exists():
             print(f"No {method} report for {model} at {path}; skipping it.", flush=True)
             continue
@@ -83,7 +92,7 @@ def sign_test(method_scores, baseline_scores):
     return {"wins": wins, "losses": n - wins, "p_value": p}
 
 
-def summarize(rows, methods, repeats):
+def summarize(rows, methods, repeats, categories=CATEGORIES):
     """Per method: accuracy per category in each repeat, mean and sample std across repeats,
     and a paired sign test against the "none" method on per-example mean scores."""
     by_key = {(r["prompt_hash"], r["repeat"], r["id"]): r for r in rows}
@@ -99,7 +108,7 @@ def summarize(rows, methods, repeats):
     for name, (text, program) in methods.items():
         h = _hash(text, program)
         per_category = {}
-        for category in CATEGORIES:
+        for category in categories:
             runs = []
             for repeat in range(repeats):
                 scores = [r["score"] for (ph, rep, _), r in by_key.items()
@@ -154,7 +163,8 @@ def evaluate(adapter, methods, test, repeats, rollouts_path, workers):
                 rows.append(row)
                 if i % 25 == 0 or i == len(jobs):
                     print(f"  {i}/{len(jobs)} rollouts done", flush=True)
-    return summarize(rows, methods, repeats)
+    # Report only the categories in this test set; rows for other categories stay saved for other runs.
+    return summarize(rows, methods, repeats, tuple(dict.fromkeys(e["category"] for e in test)))
 
 
 def main():
@@ -162,6 +172,11 @@ def main():
     parser.add_argument("--model", default="GLM-5.3")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--workers", type=int, default=5, choices=range(1, 11))
+    parser.add_argument("--phase", choices=PHASES,
+                        help="transfer: saved methods on the three categories they never trained on. "
+                        "trained: all five categories, adding the methods retrained on them (folders ending "
+                        f"in {TRAINED_SUFFIX}). Omit for the original multi_turn_base + irrelevance run.")
+    parser.add_argument("--categories", nargs="+", help="Override the phase's categories.")
     args = parser.parse_args()
 
     run_dir = PROJECT_ROOT / "output" / "eval" / args.model
@@ -170,13 +185,19 @@ def main():
     sys.stdout, sys.stderr = _Tee(sys.stdout, log), _Tee(sys.stderr, log)
 
     configure_bfcl_client(load_settings())  # must run before bfcl_eval is imported
-    _, _, test = load_examples()
+    categories = tuple(args.categories or PHASES.get(args.phase, CATEGORIES))
+    # Each category has its own fixed split, so adding categories never changes another's test rows.
+    _, _, test = load_examples(categories)
     methods = load_methods(args.model)
+    if args.phase == "trained":
+        methods.update(load_methods(args.model, TRAINED_SUFFIX))
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
     summary = evaluate(adapter, methods, test, args.repeats, run_dir / "rollouts.jsonl", args.workers)
 
-    report = {"model": args.model, "repeats": args.repeats, "test_size": len(test), "methods": summary}
-    (run_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    report = {"model": args.model, "phase": args.phase, "categories": list(categories), "repeats": args.repeats,
+              "test_size": len(test), "methods": summary}
+    report_name = f"report-{args.phase}.json" if args.phase else "report.json"
+    (run_dir / report_name).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     for group in ("prompt", "program"):
         print(f"-- {group} methods")
         for name, result in summary.items():

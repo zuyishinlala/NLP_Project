@@ -81,6 +81,19 @@ class EvaluatePromptsTests(unittest.TestCase):
         self.assertEqual((result["wins"], result["losses"]), (9, 1))
         self.assertAlmostEqual(result["p_value"], 22 / 1024)
 
+    def test_reports_only_the_test_sets_categories_and_keeps_other_rows(self):
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        run_one = lambda example, system_prompt: {"id": example["entry"]["id"], "category": example["category"],
+                                                  "score": 1.0, "record": {}}
+        new = [{"category": "multi_turn_miss_func", "entry": {"id": f"multi_turn_miss_func_{i}"}, "ground_truth": None}
+               for i in range(2)]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(adapter, "run_one", side_effect=run_one):
+            path = Path(tmp) / "rollouts.jsonl"
+            evaluate(adapter, {"none": ("", None)}, _examples(), 1, path, 1)  # an earlier two-category run
+            summary = evaluate(adapter, {"none": ("", None)}, new, 1, path, 1)
+            self.assertEqual(list(summary["none"]["test_accuracy"]), ["multi_turn_miss_func"])
+            self.assertEqual(len(path.read_text().splitlines()), 6)
+
 
 if __name__ == "__main__":
     unittest.main()

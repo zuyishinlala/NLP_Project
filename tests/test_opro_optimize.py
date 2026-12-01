@@ -39,6 +39,16 @@ class OproOptimizeTests(unittest.TestCase):
         self.assertIn("Expected function calls per turn", meta)
         self.assertIn("call no function", meta)
 
+    def test_new_categories_add_behavior_but_leave_original_meta_prompt_unchanged(self):
+        trajectory = [{"system_prompt": "", "score": 0.5}]
+        original = build_meta_prompt(trajectory, _examples(1))
+        self.assertNotIn("also tested", original)  # saved OPRO checkpoints replay these exact meta-prompts
+        miss = {"category": "multi_turn_miss_param", "entry": {"question": [], "function": []}, "ground_truth": []}
+        meta = build_meta_prompt(trajectory, [miss], categories=("multi_turn_base", "multi_turn_miss_param"))
+        self.assertLess(meta.index("Ask the user for it"), meta.index("Below are some previous"))
+        self.assertIn("Expected behavior: A user turn leaves out", meta)
+        self.assertNotIn("not available yet", meta)  # only the categories being trained on
+
     def test_loop_climbs_and_picks_final_prompt_on_val(self):
         adapter = BFCLSystemPromptAdapter("m", 1)
         replies = iter(["<INS>Be careful.</INS>", "<INS>Be careful.</INS>", "no tags",
