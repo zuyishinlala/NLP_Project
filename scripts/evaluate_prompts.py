@@ -162,6 +162,8 @@ def main():
     parser.add_argument("--model", default="GLM-5.3")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--workers", type=int, default=5, choices=range(1, 11))
+    parser.add_argument("--group", choices=("prompt", "program"),
+                        help="Only run prompt-only methods or only methods with a program; omit for all.")
     args = parser.parse_args()
 
     run_dir = PROJECT_ROOT / "output" / "eval" / args.model
@@ -172,6 +174,9 @@ def main():
     configure_bfcl_client(load_settings())  # must run before bfcl_eval is imported
     _, _, test = load_examples()
     methods = load_methods(args.model)
+    if args.group:
+        methods = {k: v for k, v in methods.items()
+                   if k == "none" or (v[1] is None) == (args.group == "prompt")}  # keep "none" for the sign tests
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
     summary = evaluate(adapter, methods, test, args.repeats, run_dir / "rollouts.jsonl", args.workers)
 
