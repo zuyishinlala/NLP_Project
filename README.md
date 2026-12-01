@@ -212,9 +212,31 @@ the same model overwrites both. A custom
 system prompt is not the official BFCL setup, so report these scores separately
 from the leaderboard numbers above.
 
-### Optimization results
+### Full GEPA search
 
-Each model was optimized with the command above (5 rounds, 3 candidates, replay
+`scripts/gepa_full.py` uses the same split, BFCL scoring, reflection model call,
+and final test comparison, but replaces the loop above with `gepa.optimize()`.
+Instead of one best prompt, it keeps a Pareto set: any prompt that is best on at
+least one validation question. It picks the next prompt to improve from that
+set, accepts a new prompt only if it does better on the same train minibatch,
+and can merge two prompts (`--no-merge` turns this off). It has no replay
+buffer, regression penalty, or promotion margin. It runs until `--budget`
+rollouts are used. The default of 1300 is about what one default
+`gepa_optimize.py` run uses, so the two methods can be compared at equal cost.
+
+```bash
+.venv/bin/python -m scripts.gepa_full --model GLM-5.3
+```
+
+Results go to `output/<model>-gepa/report.json`. GEPA's
+checkpoint is saved in `output/<model>-gepa/gepa_state/`, so running the same
+command again after a crash resumes the search instead of starting over.
+
+### GEPA-inspired results (`gepa_optimize.py`)
+
+These numbers come from `scripts/gepa_optimize.py` (the reflective hill climbing
+above), not the full GEPA search. Each model was optimized with the
+`gepa_optimize` command above (5 rounds, 3 candidates, replay
 size 8, regression penalty 0.5), using the same model as the reflection model.
 Test is the held-out split: 80 `multi_turn_base` and 96 `irrelevance` examples.
 Each model's best prompt and full history are in its `report.json`, and the run
@@ -222,13 +244,15 @@ log is in `log.txt`: [GLM-5.3](./output/GLM-5.3/),
 [DeepSeek-V4.1-Flash](./output/DeepSeek-V4.1-Flash/), and
 [gpt-oss-120b](./output/gpt-oss-120b/).
 
+GEPA-inspired test accuracy:
+
 | Model | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
 | --- | ---: | ---: |
 | ARC GLM-5.3 (FC) | 75.00% → 78.75% | 75.00% → 90.62% |
 | ARC DeepSeek-V4.1-Flash (FC) | 65.00% → 80.00% | 81.25% → 92.71% |
 | ARC gpt-oss-120b (FC) | 66.25% → 66.25% | 90.62% → 90.62% |
 
-Validation accuracy, which chose the best prompt:
+GEPA-inspired validation accuracy, which chose the best prompt:
 
 | Model | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
 | --- | ---: | ---: |
@@ -250,6 +274,49 @@ Validation accuracy, which chose the best prompt:
   checks or verification), while DeepSeek's asks it to finish the whole task
   and verify the result. Each prompt fixes its own model's mistakes, so a
   prompt optimized for one model should not be assumed to help another.
+
+### Full GEPA results (`gepa_full.py`)
+
+These numbers come from `scripts/gepa_full.py` (`gepa.optimize()`). Each model was optimized with `scripts.gepa_full` at the default budget of 1300
+rollouts (each run used 1312–1408), using the same model as the reflection model.
+The reflection prompt now forbids output-format rules, JSON layouts, and tool-call
+examples: an earlier run without this rule produced prompts that made
+gpt-oss-120b and GLM-5.3 write tool calls as JSON text that BFCL never executed,
+so their multi-turn accuracy collapsed. The `gepa_optimize.py` results above were
+produced before this rule was added. Each model's best prompt and every
+candidate are in its `report.json`: [GLM-5.3](./output/GLM-5.3-gepa/),
+[DeepSeek-V4.1-Flash](./output/DeepSeek-V4.1-Flash-gepa/), and
+[gpt-oss-120b](./output/gpt-oss-120b-gepa/).
+
+Full GEPA test accuracy (same 80 `multi_turn_base` and 96 `irrelevance` examples):
+
+| Model | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| ARC GLM-5.3 (FC) | 72.50% → 85.00% | 75.00% → 83.33% |
+| ARC DeepSeek-V4.1-Flash (FC) | 70.00% → 77.50% | 82.29% → 95.83% |
+| ARC gpt-oss-120b (FC) | 70.00% → 68.75% | 89.58% → 92.71% |
+
+Full GEPA validation accuracy, which chose the best prompt:
+
+| Model | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| ARC GLM-5.3 (FC) | 65.00% → 85.00% | 75.00% → 87.50% |
+| ARC DeepSeek-V4.1-Flash (FC) | 60.00% → 72.50% | 77.08% → 89.58% |
+| ARC gpt-oss-120b (FC) | 47.50% → 70.00% | 91.67% → 95.83% |
+
+- The no-prompt baseline differs between runs by a few points (for example,
+  gpt-oss-120b multi-turn test is 66.25% above and 70.00% here), so compare the
+  gain over each run's own baseline, not the absolute numbers.
+- **GLM-5.3** improved on both categories (+10 and +8 correct test examples). Its
+  multi-turn gain is larger than `gepa_optimize.py`'s (+3), its irrelevance gain
+  smaller (+15 there). Its best prompt is long (12,815 characters).
+- **DeepSeek-V4.1-Flash** improved on both categories (+6 and +13 examples),
+  about the same overall gain as `gepa_optimize.py` (+12 and +11).
+- **gpt-oss-120b** improved strongly on validation (+9 multi-turn examples) but
+  not on test (−1 and +3 examples). With 8 full validation runs to choose from,
+  the best prompt fits the 88 validation questions rather than the task.
+- At equal cost, neither search method is clearly better: the differences are
+  within a few test examples and each method was run with one seed.
 
 ## Optimize a system prompt with OPRO
 
@@ -318,9 +385,9 @@ Validation accuracy, which chose the final prompt:
 | ARC DeepSeek-V4.1-Flash (FC) | 57.50% → 77.50% | 75.00% → 89.58% |
 | ARC gpt-oss-120b (FC) | 55.00% → 55.00% | 93.75% → 93.75% |
 
-Optimized test accuracy, GEPA vs. OPRO:
+Optimized test accuracy, GEPA-inspired vs. OPRO:
 
-| Model | Multi-turn base (GEPA / OPRO) | Irrelevance (GEPA / OPRO) |
+| Model | Multi-turn base (GEPA-inspired / OPRO) | Irrelevance (GEPA-inspired / OPRO) |
 | --- | ---: | ---: |
 | ARC GLM-5.3 (FC) | 78.75% / 80.00% | 90.62% / 91.67% |
 | ARC DeepSeek-V4.1-Flash (FC) | 80.00% / 73.75% | 92.71% / 93.75% |
