@@ -4,7 +4,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.evaluate_prompts import evaluate
+import hashlib
+
+from scripts.evaluate_prompts import _hash, evaluate, sign_test
 from scripts.gepa_optimize import BFCLSystemPromptAdapter
 
 
@@ -25,7 +27,7 @@ class EvaluatePromptsTests(unittest.TestCase):
                     "score": 0.0 if fail else 1.0, "record": {}}
 
         adapter = BFCLSystemPromptAdapter("m", 1)
-        prompts = {"none": "", "opro": ""}  # an empty optimized prompt must not be run twice
+        prompts = {"none": ("", None), "opro": ("", None)}  # an empty optimized prompt must not be run twice
         with tempfile.TemporaryDirectory() as tmp, patch.object(adapter, "run_one", side_effect=run_one):
             path = Path(tmp) / "rollouts.jsonl"
             summary = evaluate(adapter, prompts, _examples(), 2, path, 1)
@@ -34,7 +36,9 @@ class EvaluatePromptsTests(unittest.TestCase):
             self.assertEqual(mt["runs"], [0.5, 1.0])
             self.assertEqual(mt["mean"], 0.75)
             self.assertAlmostEqual(mt["std"], 0.3536, places=4)
-            self.assertEqual(summary["opro"]["test_accuracy"], summary["none"]["test_accuracy"])
+            for category, acc in summary["none"]["test_accuracy"].items():
+                self.assertEqual(summary["opro"]["test_accuracy"][category]["runs"], acc["runs"])
+                self.assertEqual(summary["opro"]["test_accuracy"][category]["vs_none"]["p_value"], 1.0)
 
             # A truncated last line (crash mid-write) is skipped; only the lost rollout is redone.
             lines = path.read_text().splitlines()
@@ -42,6 +46,40 @@ class EvaluatePromptsTests(unittest.TestCase):
             evaluate(adapter, prompts, _examples(), 2, path, 1)
             self.assertEqual(len(calls), 9)
             self.assertEqual(sum(1 for l in path.read_text().splitlines() if l.startswith("{") and l.endswith("}")), 8)
+
+
+    def test_programs_get_own_key_and_prompt_keys_are_unchanged(self):
+        # Rollouts saved before programs existed were keyed by the prompt's hash alone.
+        self.assertEqual(_hash("Be careful."), hashlib.sha256(b"Be careful.").hexdigest()[:16])
+        code = "def transform_tools(tools):\n    return tools\n"
+        self.assertNotEqual(_hash("", code), _hash(""))
+
+        calls = []
+
+        def run_one(example, system_prompt, program=None):
+            calls.append(program)
+            ok = program is not None or example["category"] == "multi_turn_base"
+            return {"id": example["entry"]["id"], "category": example["category"],
+                    "score": float(ok), "record": {}}
+
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        methods = {"none": ("", None), "autoindex": ("", code)}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(adapter, "run_one", side_effect=run_one):
+            summary = evaluate(adapter, methods, _examples(), 1, Path(tmp) / "rollouts.jsonl", 1)
+        self.assertEqual(len(calls), 8)
+        self.assertEqual(sum(c is not None for c in calls), 4)
+        self.assertEqual(summary["none"]["group"], "prompt")
+        self.assertEqual(summary["autoindex"]["group"], "program")
+        self.assertEqual(summary["autoindex"]["test_accuracy"]["irrelevance"]["mean"], 1.0)
+        self.assertEqual(summary["autoindex"]["test_accuracy"]["irrelevance"]["vs_none"],
+                         {"wins": 2, "losses": 0, "p_value": 0.5})
+
+    def test_sign_test(self):
+        self.assertEqual(sign_test([1, 1, 1, 0], [1, 1, 1, 0]), {"wins": 0, "losses": 0, "p_value": 1.0})
+        # 9 wins, 1 loss: two-sided p = 2 * 11 / 1024
+        result = sign_test([1] * 9 + [0], [0] * 9 + [1])
+        self.assertEqual((result["wins"], result["losses"]), (9, 1))
+        self.assertAlmostEqual(result["p_value"], 22 / 1024)
 
 
 if __name__ == "__main__":
