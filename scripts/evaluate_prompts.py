@@ -2,7 +2,7 @@
 
 Rollouts vary between runs even at temperature 0.001 (mostly on multi_turn_base), so a single test
 run cannot separate two prompts that differ by a few examples. This script reruns the test split
---repeats times for the no-prompt baseline and for the best prompt in each optimizer report
+--repeats times for the no-prompt baseline, BFCL's own hand-written prompt, and the best prompt in each optimizer report
 (output/<model>/report.json from GEPA, output/opro/<model>/report.json from OPRO), and reports the
 mean and sample standard deviation of each category's accuracy. No optimization is rerun.
 
@@ -30,9 +30,18 @@ def _hash(text):
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
+def bfcl_prompt():
+    """BFCL's own hand-written system prompt for prompt-mode models (classic style), minus its call-format
+    and tool-list parts, which FC mode supplies natively. A baseline that optimizers should beat."""
+    from bfcl_eval.constants.default_prompts import PROMPT_STYLE_TEMPLATES
+
+    classic = PROMPT_STYLE_TEMPLATES["classic"]
+    return f"{classic['persona']} {classic['task']}\n\n{classic['multiturn_behavior']}"
+
+
 def load_prompts(model):
     """Named prompts to evaluate; a method with no saved report is skipped."""
-    prompts = {"none": ""}
+    prompts = {"none": "", "bfcl": bfcl_prompt()}
     for method, path in (("gepa", PROJECT_ROOT / "output" / model / "report.json"),
                          ("opro", PROJECT_ROOT / "output" / "opro" / model / "report.json")):
         if path.exists():
