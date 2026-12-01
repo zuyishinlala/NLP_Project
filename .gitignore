@@ -7,3 +7,4 @@ __pycache__/
 data/
 output/opro/*/log.txt
 output/opro/*/checkpoint.jsonl
+output/eval/*/log.txt
