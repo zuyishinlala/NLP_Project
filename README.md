@@ -294,7 +294,54 @@ Every finished rollout and optimizer reply is saved immediately to
 drops), rerun the same command: saved work is replayed instead of sent to ARC
 again, and the replayed replies regenerate the same candidate prompts, so the
 run continues where it stopped. Only rollouts that were in flight are redone.
-To start over, delete `output/opro/<model>/`. As with GEPA, report these scores separately from the
+To start over, delete `output/opro/<model>/`.
+
+### OPRO results
+
+Each model was optimized with 5 rounds, 4 candidates per round, regression
+penalty 0.5, and itself as the optimizer model. Each model's best prompt and
+full trajectory are in `output/opro/<model>/report.json`; logs and checkpoints
+are not committed. Test is the same held-out split as GEPA: 80
+`multi_turn_base` and 96 `irrelevance` examples.
+
+| Model | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| ARC GLM-5.3 (FC) | 77.50% → 80.00% | 73.96% → 91.67% |
+| ARC DeepSeek-V4.1-Flash (FC) | 63.75% → 73.75% | 78.12% → 93.75% |
+| ARC gpt-oss-120b (FC) | 73.75% → 73.75% | 88.54% → 88.54% |
+
+Validation accuracy, which chose the final prompt:
+
+| Model | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| ARC GLM-5.3 (FC) | 65.00% → 75.00% | 70.83% → 89.58% |
+| ARC DeepSeek-V4.1-Flash (FC) | 57.50% → 77.50% | 75.00% → 89.58% |
+| ARC gpt-oss-120b (FC) | 55.00% → 55.00% | 93.75% → 93.75% |
+
+Optimized test accuracy, GEPA vs. OPRO:
+
+| Model | Multi-turn base (GEPA / OPRO) | Irrelevance (GEPA / OPRO) |
+| --- | ---: | ---: |
+| ARC GLM-5.3 (FC) | 78.75% / 80.00% | 90.62% / 91.67% |
+| ARC DeepSeek-V4.1-Flash (FC) | 80.00% / 73.75% | 92.71% / 93.75% |
+| ARC gpt-oss-120b (FC) | 66.25% / 73.75% | 90.62% / 88.54% |
+
+- Both methods give GLM-5.3 and DeepSeek-V4.1-Flash the same large
+  irrelevance gain (+15 to +17 test examples), and both prompts add the rule to
+  call a function only when it fits the request.
+- Only DeepSeek-V4.1-Flash gains clearly on multi-turn, and more with GEPA
+  (+12 examples) than with OPRO (+8). GEPA's optimizer reads individual failure
+  traces, while OPRO's sees only prompts and scores, which may matter for
+  multi-turn errors such as wrong arguments or missing steps. With 80 test
+  examples this difference is suggestive, not conclusive.
+- gpt-oss-120b did not improve with either method: no OPRO candidate beat the
+  no-prompt baseline on validation, and its own candidates' train scores fell
+  from 0.78 in round 0 to 0.53 in later rounds. Its two rows above are both
+  no-prompt scores.
+- No-prompt test accuracy varies between the GEPA and OPRO runs on the same
+  split (for example, gpt-oss-120b multi-turn 66.25% vs. 73.75%), so
+  differences of a few examples between the methods are within run-to-run
+  noise. As with GEPA, report these scores separately from the
 official leaderboard numbers.
 
 ## Test a direct ARC chat request
