@@ -8,17 +8,22 @@ runtime LLM cost while preserving BFCL's schema invariants.
 Layers onto GEPA prompt optimization via `--seed-prompt-from output/<model>/report.json`,
 and supports cross-model transfer via `--eval-program output/<src>-autoindex/program.py`.
 
+Every finished rollout and reflection reply is saved to <run folder>/checkpoint.jsonl; rerunning
+the same command after a crash replays them and only calls ARC for unfinished work.
+
 Run: .venv/bin/python -m scripts.autoindex_optimize --model GLM-5.3 --regression-penalty 0.5
-Writes output/<model>-autoindex/{program.py,report.json,log.txt}.
+Writes output/<model>-autoindex/{program.py,report.json,log.txt,checkpoint.jsonl}.
 """
 
 import argparse
 import ast
 import builtins
 import copy
+import hashlib
 import json
 import random
 import re
+import threading
 from pathlib import Path
 
 import openai
@@ -71,6 +76,72 @@ SAMPLE_OBSERVATIONS = (
 EDGE_CASE_TOOLS = (
     [{"type": "function", "function": {"name": "noop", "parameters": {"type": "object", "properties": {}}}}],
 )
+
+
+def _hash(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+class Checkpoint:
+    """Appends each finished rollout and reflection reply to a JSONL file, and replays them on restart.
+
+    Same idea as OPRO's Checkpoint (scripts/opro_optimize.py on the evaluation branch), but rollouts are
+    also keyed by program and keep their trace record, which the diagnosis step reads. With the seeded
+    search, replayed results and replies lead to the same choices, so a rerun after a dropped connection
+    continues where it stopped and only calls ARC for work that never finished.
+    """
+
+    def __init__(self, path):
+        self.path, self.lock = path, threading.Lock()
+        self.rollouts, self.replies, self.used = {}, {}, {}
+        if path.exists():
+            text = path.read_text(encoding="utf-8")
+            if text and not text.endswith("\n"):  # end a line cut off by a crash so the next record is not glued to it
+                self._append_raw("\n")
+            for line in text.splitlines():
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:  # a line cut off by a crash mid-write
+                    continue
+                if record["kind"] == "rollout":
+                    self.rollouts[(record["prompt"], record["program"], record["id"])] = record
+                else:
+                    self.replies.setdefault(record["key"], []).append(record["reply"])
+
+    def _append_raw(self, text):
+        with self.lock, open(self.path, "a", encoding="utf-8") as file:
+            file.write(text)
+
+    def wrap_run_one(self, run_one):
+        def cached(example, system_prompt, program=None):
+            key = (_hash(system_prompt), _hash(program.code) if program is not None else "", example["entry"]["id"])
+            saved = self.rollouts.get(key)
+            if saved is None:
+                # Errors (ARC timeouts, a crashing program) propagate and are not saved, so they are retried on resume.
+                rollout = (run_one(example, system_prompt) if program is None
+                           else run_one(example, system_prompt, program=program))
+                saved = {"kind": "rollout", "prompt": key[0], "program": key[1], "id": key[2],
+                         "category": rollout["category"], "score": rollout["score"], "record": rollout["record"]}
+                self._append_raw(json.dumps(saved) + "\n")
+                with self.lock:
+                    self.rollouts[key] = saved
+            return {k: saved[k] for k in ("id", "category", "score", "record")}
+        return cached
+
+    def wrap_lm(self, lm):
+        def cached(prompt):
+            key = _hash(prompt if isinstance(prompt, str) else json.dumps(prompt))
+            saved = self.replies.setdefault(key, [])
+            index = self.used.get(key, 0)
+            if index < len(saved):
+                reply = saved[index]
+            else:
+                reply = lm(prompt)  # an APIError here is not saved, so the call is retried on resume
+                self._append_raw(json.dumps({"kind": "reply", "key": key, "reply": reply}) + "\n")
+                saved.append(reply)
+            self.used[key] = index + 1
+            return reply
+        return cached
 
 
 class RepresentationProgramError(ValueError):
@@ -582,13 +653,17 @@ def main():
     else:
         suffix = "-autoindex"
     run_dir = PROJECT_ROOT / "output" / f"{args.model}{suffix}"
-    start_run_log(run_dir)
+    start_run_log(run_dir, append=True)  # a resumed run keeps the earlier log
 
     settings = load_settings()
     configure_bfcl_client(settings)  # must run before bfcl_eval is imported
     train, val, test = load_examples(categories)
     print(f"Split sizes: train={len(train)} val={len(val)} test={len(test)}")
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
+    checkpoint = Checkpoint(run_dir / "checkpoint.jsonl")
+    print(f"Checkpoint: {len(checkpoint.rollouts)} rollouts and "
+          f"{sum(map(len, checkpoint.replies.values()))} reflection replies already saved", flush=True)
+    adapter.run_one = checkpoint.wrap_run_one(adapter.run_one)
 
     test_batches = compile_tool_batches(test)
     identity_prog, base_test_chars = verify_program(IDENTITY_PROGRAM, test_batches)
@@ -612,7 +687,7 @@ def main():
 
     client = create_arc_client(settings).with_options(timeout=600, max_retries=1)
     reflection_model = args.reflection_model or args.model
-    reflection_lm = make_reflection_lm(client, reflection_model)
+    reflection_lm = checkpoint.wrap_lm(make_reflection_lm(client, reflection_model))
 
     best, baseline_val, base_train_chars, history = optimize_program(
         adapter,

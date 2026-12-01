@@ -177,6 +177,8 @@ def main():
                         "trained: all five categories, adding the methods retrained on them (folders ending "
                         f"in {TRAINED_SUFFIX}). Omit for the original multi_turn_base + irrelevance run.")
     parser.add_argument("--categories", nargs="+", help="Override the phase's categories.")
+    parser.add_argument("--methods", nargs="+",
+                        help="Only run these methods (names as in load_methods); omit for all saved methods.")
     args = parser.parse_args()
 
     run_dir = PROJECT_ROOT / "output" / "eval" / args.model
@@ -191,6 +193,10 @@ def main():
     methods = load_methods(args.model)
     if args.phase == "trained":
         methods.update(load_methods(args.model, TRAINED_SUFFIX))
+    if args.methods:
+        for name in set(args.methods) - set(methods):
+            print(f"Method {name!r} has no saved report for {args.model} (or is misspelled); skipping it.", flush=True)
+        methods = {k: v for k, v in methods.items() if k == "none" or k in args.methods}  # "none" for the sign tests
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
     summary = evaluate(adapter, methods, test, args.repeats, run_dir / "rollouts.jsonl", args.workers)
 

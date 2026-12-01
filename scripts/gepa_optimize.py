@@ -478,10 +478,10 @@ def make_reflection_lm(client, model):
     return reflection_lm
 
 
-def start_run_log(run_dir):
+def start_run_log(run_dir, append=False):
     """Create run_dir and copy everything printed (stdout and stderr) into run_dir/log.txt."""
     run_dir.mkdir(parents=True, exist_ok=True)
-    log = open(run_dir / "log.txt", "w", encoding="utf-8")
+    log = open(run_dir / "log.txt", "a" if append else "w", encoding="utf-8")
     sys.stdout, sys.stderr = _Tee(sys.stdout, log), _Tee(sys.stderr, log)
 
 

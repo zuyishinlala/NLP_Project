@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.autoindex_optimize import (
+    Checkpoint,
     IDENTITY_PROGRAM,
     RepresentationProgramError,
     compile_program,
@@ -208,6 +209,62 @@ def transform_observation(result, tool_name):
             bad.write_text(json.dumps({"other": 1}), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_seed_prompt(bad)
+
+
+    def test_resume_after_dropped_connection_replays_saved_work(self):
+        # Separate train and val examples: the checkpoint reuses any rollout it has already seen.
+        train, val = ([{"category": c, "entry": {"id": f"{split}_{c}_{i}"}}
+                       for c in ("multi_turn_base", "irrelevance") for i in range(3)] for split in ("train", "val"))
+        good = ("```python\ndef transform_tools(tools):\n    for t in tools:\n"
+                "        t['function']['description'] = 'COMPACT'\n    return tools\n```")
+        lm_calls = []
+
+        def lm(prompt):
+            lm_calls.append(1)
+            return good if "You are the Code Agent" in prompt else "Diagnosis: noisy descriptions."
+
+        def fake_run_one(example, system_prompt, program=None):
+            score = float("COMPACT" in program.code)
+            record = {"Inputs": "q", "Generated Outputs": "a", "Feedback": "compact tools"}
+            return {"id": example["entry"]["id"], "category": example["category"], "score": score, "record": record}
+
+        def run(path, run_one):
+            adapter = BFCLSystemPromptAdapter("m", 1)
+            checkpoint = Checkpoint(path)
+            adapter.run_one = checkpoint.wrap_run_one(run_one)
+            return optimize_program(adapter, checkpoint.wrap_lm(lm), train, val, rounds=1, k=1,
+                                    minibatch_size=4, tool_batches=[SAMPLE_TOOLS])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "checkpoint.jsonl"
+            calls = []
+
+            def dropping_run_one(example, system_prompt, program=None):
+                if len(calls) == 12:  # 6 val + 4 minibatch + 2 of the candidate's screening rollouts
+                    raise ConnectionError("VPN dropped")
+                calls.append(1)
+                return fake_run_one(example, system_prompt, program)
+
+            with self.assertRaises(ConnectionError):
+                run(path, dropping_run_one)
+            with open(path, "a") as file:
+                file.write('{"kind": "rollout", "prom')  # a line cut off mid-write
+            self.assertEqual(len(lm_calls), 2)  # diagnosis + one program
+
+            resumed = []
+
+            def counting_run_one(example, system_prompt, program=None):
+                resumed.append(1)
+                return fake_run_one(example, system_prompt, program)
+
+            best, _, _, history = run(path, counting_run_one)
+            self.assertTrue(history[0]["promoted"])
+            self.assertIn("COMPACT", best["code"])
+            self.assertEqual(len(lm_calls), 2)  # both replies replayed, none requested again
+            self.assertEqual(len(resumed), 2 + 6)  # rest of the screening + the candidate's val run
+            saved = Checkpoint(path).rollouts
+            self.assertEqual(len(saved), 12 + len(resumed))
+            self.assertTrue(all(r["record"]["Feedback"] == "compact tools" for r in saved.values()))
 
 
 if __name__ == "__main__":
