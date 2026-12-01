@@ -12,7 +12,7 @@ selector improves the prompt and the program in turn, and the Pareto set and mer
 
 Run: .venv/bin/python -m scripts.gepa_full --model GLM-5.3 [--with-program]
 Writes output/<model>-gepa/ (or output/<model>-gepa-autoindex/ with --with-program):
-report.json, program.py (with --with-program) and gepa_state/ (for resuming).
+report.json, program.py (with --with-program), gepa_state/ and checkpoint.jsonl (for resuming).
 """
 
 import argparse
@@ -34,6 +34,7 @@ from scripts.gepa_optimize import (
 )
 from scripts.autoindex_optimize import (
     IDENTITY_PROGRAM,
+    Checkpoint,
     RepresentationProgramError,
     compile_program,
     compile_tool_batches,
@@ -167,6 +168,11 @@ def main():
     train, val, test = load_examples()
     print(f"Split sizes: train={len(train)} val={len(val)} test={len(test)}")
     bfcl = BFCLSystemPromptAdapter(args.model, args.workers)
+    # gepa_state/ resumes at iteration boundaries; this also keeps rollouts of an unfinished iteration.
+    # Reflection replies are not replayed: at most one is redone, and GEPA's resume would misalign replay.
+    checkpoint = Checkpoint(run_dir / "checkpoint.jsonl")
+    print(f"Checkpoint: {len(checkpoint.rollouts)} rollouts already saved", flush=True)
+    bfcl.run_one = checkpoint.wrap_run_one(bfcl.run_one)
 
     best, baseline_val, best_val, result = run_gepa(
         bfcl, make_reflection_lm(client, reflection_model), train, val,
