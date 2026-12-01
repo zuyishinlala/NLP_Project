@@ -6,4 +6,4 @@ bfcl_official_results/
 __pycache__/
 data/
 output/*/gepa_state/
-
+output/*/checkpoint.jsonl
