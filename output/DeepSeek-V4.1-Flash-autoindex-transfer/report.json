@@ -1,0 +1,23 @@
+{
+  "model": "DeepSeek-V4.1-Flash",
+  "categories": [
+    "multi_turn_base",
+    "irrelevance"
+  ],
+  "seed_prompt_from": null,
+  "evaluated_program": "output/gpt-oss-120b-autoindex/program.py",
+  "avg_test_tool_chars": {
+    "baseline": 11187.625,
+    "optimized": 11182.045454545454
+  },
+  "test_accuracy": {
+    "baseline": {
+      "multi_turn_base": 0.7,
+      "irrelevance": 0.7708333333333334
+    },
+    "optimized": {
+      "multi_turn_base": 0.675,
+      "irrelevance": 0.7916666666666666
+    }
+  }
+}

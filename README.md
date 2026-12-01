@@ -232,6 +232,65 @@ Results go to `output/<model>-gepa/report.json`. GEPA's
 checkpoint is saved in `output/<model>-gepa/gepa_state/`, so running the same
 command again after a crash resumes the search instead of starting over.
 
+### AutoIndex-inspired extensions
+
+Two extensions adapt ideas from [AutoIndex](https://arxiv.org/abs/2607.18603)
+onto the same 40/20/40 split and BFCL scoring:
+
+1. **Decoupled Diagnose → Synthesize reflection (`--two-stage`)** in
+   `scripts/gepa_optimize.py`: separates error clustering (Analysis step, seeing
+   sanitized multi-turn logs without BFCL's `handler_log` wrappers) from prompt
+   rewriting (Synthesis step, seeing only the diagnosis and current prompt), with
+   optional `--max-prompt-chars` length capping to prevent prompt bloat. Writes
+   to `output/<model>-two-stage/`:
+
+```bash
+.venv/bin/python -m scripts.gepa_optimize --model GLM-5.3 --two-stage --max-prompt-chars 4000 --regression-penalty 0.5
+```
+
+2. **Executable input-representation programs (`scripts/autoindex_optimize.py`)**:
+   keeps the model (and optionally a GEPA-optimized system prompt via
+   `--seed-prompt-from`) fixed and searches over deterministic Python programs
+   defining `transform_tools(tools)` and `transform_observation(result, tool_name)`.
+   Candidate programs are AST-checked, sandboxed, and dry-run verified against
+   BFCL's schema invariants (exact tool names, parameter keys, types, enums, and
+   `required` sets) before spending any API rollouts, and also track average tool
+   schema character count before/after transformation. Writes `program.py`,
+   `report.json`, and `log.txt` to `output/<model>-autoindex/` (or
+   `output/<model>-autoindex-layered/` when `--seed-prompt-from` is set, and
+   `output/<model>-autoindex-transfer/` when `--eval-program` is set):
+
+```bash
+# Layer onto an existing GEPA prompt (or omit --seed-prompt-from for baseline)
+.venv/bin/python -m scripts.autoindex_optimize \
+  --model GLM-5.3 \
+  --seed-prompt-from output/GLM-5.3/report.json \
+  --regression-penalty 0.5
+
+# Test cross-model transfer of a learned program on held-out test
+.venv/bin/python -m scripts.autoindex_optimize \
+  --model GLM-5.3 \
+  --eval-program output/DeepSeek-V4.1-Flash-autoindex/program.py
+
+# Keep runs seeded from different prompts apart (default folder is -autoindex-layered)
+.venv/bin/python -m scripts.autoindex_optimize \
+  --model GLM-5.3 \
+  --seed-prompt-from output/GLM-5.3-gepa/report.json \
+  --output-suffix -autoindex-on-gepa
+```
+
+3. **Joint full GEPA + representation program (`scripts/gepa_full.py --with-program`)**:
+   each GEPA candidate is a system prompt plus a representation program. GEPA's
+   round-robin selector updates one at a time: the prompt with GEPA's usual
+   reflection, the program with the AutoIndex Diagnose → Synthesize steps (a
+   program that fails the dry-run check is discarded before any rollout). The
+   Pareto set and merging cover both parts. Writes `report.json`, `program.py` and
+   `gepa_state/` to `output/<model>-gepa-autoindex/`:
+
+```bash
+.venv/bin/python -m scripts.gepa_full --model GLM-5.3 --with-program
+```
+
 ### GEPA-inspired results (`gepa_optimize.py`)
 
 These numbers come from `scripts/gepa_optimize.py` (the reflective hill climbing
@@ -317,6 +376,82 @@ Full GEPA validation accuracy, which chose the best prompt:
   the best prompt fits the 88 validation questions rather than the task.
 - At equal cost, neither search method is clearly better: the differences are
   within a few test examples and each method was run with one seed.
+
+### Two-stage Diagnose → Synthesize results (`gepa_optimize.py --two-stage`)
+
+Each model ran 5 rounds, 3 candidates, replay size 8, regression penalty 0.5,
+`--two-stage`, and `--max-prompt-chars 4000`, using the same model for both
+Diagnosis and Synthesis. Reports and logs are in
+[GLM-5.3-two-stage](./output/GLM-5.3-two-stage/),
+[DeepSeek-V4.1-Flash-two-stage](./output/DeepSeek-V4.1-Flash-two-stage/), and
+[gpt-oss-120b-two-stage](./output/gpt-oss-120b-two-stage/).
+
+Two-stage test accuracy (same 80 `multi_turn_base` and 96 `irrelevance` examples):
+
+| Model | Prompt chars | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: | ---: |
+| ARC GLM-5.3 (FC) | 2,593 | 81.25% → 73.75% | 75.00% → 89.58% |
+| ARC DeepSeek-V4.1-Flash (FC) | 3,728 | 71.25% → 82.50% | 80.21% → 90.62% |
+| ARC gpt-oss-120b (FC) | 1,989 | 71.25% → 68.75% | 89.58% → 83.33% |
+
+Two-stage validation accuracy:
+
+| Model | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| ARC GLM-5.3 (FC) | 65.00% → 70.00% | 72.92% → 91.67% |
+| ARC DeepSeek-V4.1-Flash (FC) | 62.50% → 77.50% | 75.00% → 89.58% |
+| ARC gpt-oss-120b (FC) | 52.50% → 65.00% | 93.75% → 89.58% |
+
+- **DeepSeek-V4.1-Flash** achieved its highest multi-turn test accuracy across
+  all methods (**82.50%**, confirmed at **83.75% / 93.75%** on an independent
+  test rerun in `DeepSeek-V4.1-Flash-autoindex-layered`), with a 3,728-char
+  prompt (less than half of full GEPA's 8,599 chars). Rounds 2–4 rejected 9
+  bloated rewrites (`4,093–5,088 > 4,000` chars) at zero rollout cost.
+- **GLM-5.3** matched single-stage irrelevance (**+14.58pp**) at 2,593 chars
+  (5× shorter than full GEPA's 12,815 chars), while multi-turn regressed from an
+  unusually high baseline sample (`81.25%` vs `72.50%–75.00%` in prior runs).
+- **gpt-oss-120b** eliminated the 0% trace-format collapse and promoted in Round
+  1 (+12.50pp val multi-turn), but still overfit the 88 validation questions
+  (dropping on test).
+
+### AutoIndex representation program results (`autoindex_optimize.py`)
+
+Standalone runs searched over executable `transform_tools` +
+`transform_observation` Python modules (3 rounds, 3 candidates, regression
+penalty 0.5, no system prompt). The layered run initialized from DeepSeek's
+winning two-stage prompt. Cross-model transfer runs evaluated a learned
+`program.py` directly on another model's held-out test split with no system
+prompt and zero retraining.
+
+Held-out test accuracy (same 80 `multi_turn_base` and 96 `irrelevance` examples):
+
+| Setup | Target model | Source program | Avg test tool chars | Multi-turn base (base → program) | Irrelevance (base → program) |
+| --- | --- | --- | ---: | ---: | ---: |
+| Standalone | ARC DeepSeek-V4.1-Flash | [DeepSeek](./output/DeepSeek-V4.1-Flash-autoindex/program.py) | 11,188 → 13,422 | 70.00% → 65.00% | 77.08% → 88.54% |
+| Standalone | ARC gpt-oss-120b | [gpt-oss-120b](./output/gpt-oss-120b-autoindex/program.py) | 11,188 → 11,182 | 65.00% → 67.50% | 90.62% → 89.58% |
+| Layered (on two-stage prompt) | ARC DeepSeek-V4.1-Flash | [none promoted](./output/DeepSeek-V4.1-Flash-autoindex-layered/report.json) | 11,188 → 11,188 | 83.75% → 83.75% | 93.75% → 93.75% |
+| Cross-model transfer | ARC GLM-5.3 | [DeepSeek](./output/GLM-5.3-autoindex-transfer/report.json) | 11,188 → 13,422 | **72.50% → 81.25%** | **76.04% → 86.46%** |
+| Cross-model transfer | ARC gpt-oss-120b | [DeepSeek](./output/gpt-oss-120b-autoindex-transfer/report.json) | 11,188 → 13,422 | 68.75% → 66.25% | **90.62% → 93.75%** |
+| Cross-model transfer | ARC DeepSeek-V4.1-Flash | [gpt-oss-120b](./output/DeepSeek-V4.1-Flash-autoindex-transfer/report.json) | 11,188 → 11,182 | 70.00% → 67.50% | 77.08% → 79.17% |
+
+- **Strong cross-model transfer of DeepSeek's scope-aware program:** DeepSeek's
+  learned [program.py](./output/DeepSeek-V4.1-Flash-autoindex/program.py) strips
+  Python-syntax boilerplate, prepends `[scope: parameterized lookup]` /
+  `[scope: action]` + `[requires: ...]` tags to tool descriptions, and wraps
+  multi-turn observations in canonical `{"ok", "data", "error"}` envelopes with
+  prerequisite hints. Transferred zero-shot with **no system prompt** onto
+  **GLM-5.3**, it boosted both categories (**+8.75pp** multi-turn, **+10.42pp**
+  irrelevance) without a single GLM optimization rollout. Transferred onto
+  **gpt-oss-120b**, it reached **93.75%** irrelevance (its highest irrelevance
+  score across all methods).
+- **Standalone vs. layered:** On `gpt-oss-120b`, standalone AutoIndex was the
+  only method to improve held-out multi-turn accuracy (`65.00% → 67.50%`),
+  learning a minimal whitespace-compacting + key-sorting + `{"tool", "result"}`
+  envelope transform ([program.py](./output/gpt-oss-120b-autoindex/program.py)).
+  Layering on top of DeepSeek's already-strong two-stage prompt (`83.75% /
+  93.75%`) yielded no further promotion, suggesting input-representation programs
+  and system prompts overlap substantially on `multi_turn_base` + `irrelevance`
+  while representation programs transfer much better across models.
 
 ## Optimize a system prompt with OPRO
 

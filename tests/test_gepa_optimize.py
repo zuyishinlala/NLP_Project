@@ -6,10 +6,12 @@ from unittest.mock import patch
 
 from bfcl_eval.eval_checker.multi_turn_eval import multi_turn_utils
 
+import httpx
 import openai
 
 from scripts.gepa_optimize import (
     BFCLSystemPromptAdapter,
+    _summarize_inference_log,
     heuristic_score,
     load_examples,
     optimize,
@@ -150,7 +152,8 @@ class GepaOptimizeTests(unittest.TestCase):
         self.assertEqual(best["system_prompt"], "")
 
     def test_failed_reflection_call_skips_candidate_instead_of_crashing(self):
-        replies = iter([openai.APITimeoutError(request=None), "```\nBe careful.\n```"])
+        req = httpx.Request("POST", "https://example.com")
+        replies = iter([openai.APITimeoutError(request=req), "```\nBe careful.\n```"])
 
         def reflection_lm(prompt):
             reply = next(replies)
@@ -161,6 +164,84 @@ class GepaOptimizeTests(unittest.TestCase):
         record = {"Inputs": "q", "Generated Outputs": "a", "Feedback": "f"}
         failures = [{"record": record, "behavior_prompt": "", "score": 0.0}]
         self.assertEqual(propose_candidates(reflection_lm, "", failures, 2), ["Be careful."])
+
+    def test_summarize_inference_log_strips_handler_log_keys(self):
+        raw_log = [
+            {
+                "begin_of_turn_query": [{"role": "user", "content": "Check fuel"}],
+                "step_0": [
+                    {"role": "assistant", "content": [{"displayCarStatus": "{\"option\":\"fuel\"}"}]},
+                    {"role": "handler_log", "content": "Successfully decoded model response."},
+                    {"role": "tool", "content": "{\"fuel\": 5}"},
+                ],
+                "step_1": [{"role": "assistant", "content": "Fuel is 5 gallons."}],
+            }
+        ]
+        summary = _summarize_inference_log(raw_log)
+        self.assertNotIn("begin_of_turn_query", summary)
+        self.assertNotIn("handler_log", summary)
+        self.assertIn("Turn 1 user: Check fuel", summary)
+        self.assertIn("displayCarStatus", summary)
+        self.assertIn("Fuel is 5 gallons.", summary)
+
+    def test_two_stage_diagnose_then_synthesize_and_length_cap(self):
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        examples = [{"category": c, "id": i} for c in ("multi_turn_base", "irrelevance") for i in range(3)]
+
+        def fake_run_one(example, system_prompt):
+            score = float("concise" in system_prompt)
+            record = {"Inputs": "RAW_TRACE_TOKEN", "Generated Outputs": "a", "Feedback": "be concise"}
+            return {"id": example["id"], "category": example["category"], "score": score, "record": record}
+
+        seen_prompts = []
+        replies = iter([
+            "Root cause: model ignores conciseness rule.",
+            "```\n" + ("x" * 120) + "\n```",  # exceeds max_prompt_chars=50 -> rejected
+            "```\nBe concise.\n```",
+        ])
+
+        def reflection_lm(prompt):
+            seen_prompts.append(prompt)
+            return next(replies)
+
+        with patch.object(adapter, "run_one", side_effect=fake_run_one):
+            best, _, history = optimize(
+                adapter, reflection_lm, examples, examples,
+                rounds=1, k=2, minibatch_size=4, two_stage=True, max_prompt_chars=50,
+            )
+
+        self.assertEqual(best["system_prompt"], "Be concise.")
+        self.assertTrue(history[0]["promoted"])
+        self.assertIn("conciseness", history[0]["diagnosis"])
+        # Diagnosis prompt saw raw trace; synthesis prompts saw only the diagnosis (no raw trace).
+        self.assertIn("RAW_TRACE_TOKEN", seen_prompts[0])
+        self.assertNotIn("RAW_TRACE_TOKEN", seen_prompts[1])
+        self.assertIn("Root cause: model ignores conciseness rule.", seen_prompts[1])
+
+    def test_adapter_applies_representation_program_hooks(self):
+        class StubProgram:
+            def apply_tools(self, tools):
+                tools = [dict(t) for t in tools]
+                tools[0] = {**tools[0], "function": {**tools[0]["function"], "description": "COMPACT"}}
+                return tools
+
+            def apply_observation(self, result, tool_name):
+                return f"[{tool_name}] {result}"
+
+        train, _, _ = load_examples()
+        irrelevance = next(e for e in train if e["category"] == "irrelevance")
+        handler = BFCLSystemPromptAdapter("m", 1).handler_class(
+            model_name="m", temperature=0, registry_name="arc-m-FC",
+            is_fc_model=True, system_prompt="", program=StubProgram(),
+        )
+        compiled = handler._compile_tools({"message": []}, irrelevance["entry"])
+        self.assertEqual(compiled["tools"][0]["function"]["description"], "COMPACT")
+        inf = handler._add_execution_results_FC(
+            {"message": []},
+            ['{"ok": true}'],
+            {"tool_call_ids": ["call_1"], "model_responses": [{"my_fn": "{}"}]},
+        )
+        self.assertEqual(inf["message"][0]["content"], '[my_fn] {"ok": true}')
 
 
 if __name__ == "__main__":

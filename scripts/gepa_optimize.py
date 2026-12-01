@@ -42,6 +42,41 @@ REFLECTION_PROMPT = GENERAL_RULES_PROMPT + (
     "instruction (see 'System Prompt Used' and 'Score'); keep what made those versions "
     "succeed and avoid what made them fail."
 )
+DIAGNOSIS_PROMPT = """You are an error-analysis agent diagnosing failures of a tool-calling assistant on BFCL tasks.
+
+## Current System Prompt
+```
+{current_prompt}
+```
+
+## Previous Rounds
+{history_summary}
+
+## Rollouts to Analyze (current failures + off-policy replays)
+{rollouts_text}
+
+Produce a concise diagnostic report (no full system prompt yet):
+1. Group failures into 2-5 recurring root-cause patterns (e.g., false-positive calls on irrelevant requests, missing precondition recovery, redundant state-changing calls, parameter/verbatim fidelity).
+2. Note any regressions or what earlier prompts got right/wrong in the replayed rollouts.
+3. Recommend 2-5 concrete, general rule additions, clarifications, or deletions.
+Do NOT mention specific task names, file names, people, or values. Do NOT recommend output formats, JSON schemas, or tool-call syntax examples (tool calls use the native function-calling API)."""
+
+SYNTHESIS_PROMPT = """Revise the assistant's system prompt based strictly on the diagnostic report below.
+
+## Current System Prompt
+```
+{current_prompt}
+```
+
+## Diagnostic Report
+{diagnosis}
+
+Rules:
+- Keep working guidance from the current prompt, fix the diagnosed failure patterns, and prune redundant or overly specific text.
+- Write general rules about how and when to use tools; do not mention specific tasks, file names, people, or values.
+- Do not specify an output format, JSON layout, or tool-call examples: tool calls go through the native function-calling interface, and models that follow such a format write calls as text that is never executed.
+{length_rule}
+Provide the complete revised system prompt inside ``` blocks."""
 
 
 def split_ids(ids, seed=SEED):
@@ -52,15 +87,16 @@ def split_ids(ids, seed=SEED):
     return ids[:n_train], ids[n_train : n_train + n_val], ids[n_train + n_val :]
 
 
-def load_examples():
+def load_examples(categories=CATEGORIES):
     from bfcl_eval.utils import load_dataset_entry, load_ground_truth_entry
 
-    ground_truth = {
-        entry["id"]: entry["ground_truth"]
-        for entry in load_ground_truth_entry("multi_turn_base")
-    }
+    ground_truth = {}
+    for category in categories:
+        if category != "irrelevance":
+            for entry in load_ground_truth_entry(category):
+                ground_truth[entry["id"]] = entry["ground_truth"]
     splits = ([], [], [])
-    for category in CATEGORIES:
+    for category in categories:
         by_id = {entry["id"]: entry for entry in load_dataset_entry(category)}
         for split, ids in zip(splits, split_ids(by_id)):
             split.extend(
@@ -71,11 +107,41 @@ def load_examples():
 
 
 def _clip(value):
-    return json.dumps(value, default=str)[:MAX_TRACE_CHARS]
+    return (value if isinstance(value, str) else json.dumps(value, default=str))[:MAX_TRACE_CHARS]
+
+
+def _summarize_inference_log(outputs):
+    """Render BFCL's multi-turn inference_log as plain turns so harness keys never leak into prompts."""
+    if not isinstance(outputs, list) or not any(
+        isinstance(turn, dict) and "begin_of_turn_query" in turn for turn in outputs
+    ):
+        return outputs
+    lines = []
+    turn_idx = 0
+    for item in outputs:
+        if not isinstance(item, dict) or "begin_of_turn_query" not in item:
+            continue
+        turn_idx += 1
+        user_text = " ".join(
+            m.get("content", "") for m in item.get("begin_of_turn_query", []) if isinstance(m, dict)
+        )
+        lines.append(f"Turn {turn_idx} user: {user_text}")
+        for key, step in item.items():
+            if not key.startswith("step_") or not isinstance(step, list):
+                continue
+            for msg in step:
+                if not isinstance(msg, dict) or msg.get("role") == "handler_log":
+                    continue
+                role, content = msg.get("role", ""), msg.get("content", "")
+                if role == "assistant" and isinstance(content, list):
+                    lines.append(f"  assistant tool_calls: {json.dumps(content, default=str)}")
+                else:
+                    lines.append(f"  {role}: {content}")
+    return "\n".join(lines)
 
 
 class BFCLSystemPromptAdapter:
-    """Runs BFCL examples with a given system prompt, scored by BFCL's own checkers."""
+    """Runs BFCL examples with a given system prompt (and optional representation program)."""
 
     def __init__(self, model, workers):
         from bfcl_eval.model_handler.api_inference.openai_completion import (
@@ -83,6 +149,10 @@ class BFCLSystemPromptAdapter:
         )
 
         class SystemPromptHandler(OpenAICompletionsHandler):
+            def __init__(self, *args, program=None, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.program = program
+
             def add_first_turn_message_FC(self, inference_data, first_turn_message):
                 if self.system_prompt:
                     first_turn_message = [
@@ -91,11 +161,34 @@ class BFCLSystemPromptAdapter:
                     ]
                 return super().add_first_turn_message_FC(inference_data, first_turn_message)
 
+            def _compile_tools(self, inference_data, test_entry):
+                inference_data = super()._compile_tools(inference_data, test_entry)
+                if self.program is not None:
+                    inference_data["tools"] = self.program.apply_tools(inference_data["tools"])
+                return inference_data
+
+            def _add_execution_results_FC(self, inference_data, execution_results, model_response_data):
+                if self.program is not None:
+                    calls = model_response_data.get("model_responses") or []
+                    tool_names = [
+                        next(iter(call.keys()), "") if isinstance(call, dict) else ""
+                        for call in calls
+                    ]
+                    execution_results = [
+                        self.program.apply_observation(
+                            res, tool_names[i] if i < len(tool_names) else ""
+                        )
+                        for i, res in enumerate(execution_results)
+                    ]
+                return super()._add_execution_results_FC(
+                    inference_data, execution_results, model_response_data
+                )
+
         self.handler_class = SystemPromptHandler
         self.model = model
         self.workers = workers
 
-    def run_one(self, example, system_prompt):
+    def run_one(self, example, system_prompt, program=None):
         from bfcl_eval.eval_checker import eval_runner
         from bfcl_eval.eval_checker.multi_turn_eval import multi_turn_utils
 
@@ -108,6 +201,7 @@ class BFCLSystemPromptAdapter:
             registry_name=f"arc-{self.model}-FC",
             is_fc_model=True,
             system_prompt=system_prompt,
+            program=program,
         )
         handler.model_name_underline_replaced = run_name
         # A single ARC call can take over a minute; retry transient failures here.
@@ -147,7 +241,7 @@ class BFCLSystemPromptAdapter:
             )
         else:
             inputs = {"user_turns": entry["question"], "involved_classes": entry["involved_classes"]}
-            outputs = metadata.get("inference_log", result)
+            outputs = _summarize_inference_log(metadata.get("inference_log", result))
             feedback = (
                 "Correct: the final environment state and execution results match."
                 if valid
@@ -165,48 +259,125 @@ class BFCLSystemPromptAdapter:
             },
         }
 
-    def evaluate(self, examples, system_prompt):
+    def evaluate(self, examples, system_prompt, program=None):
+        call = (
+            (lambda example: self.run_one(example, system_prompt))
+            if program is None
+            else (lambda example: self.run_one(example, system_prompt, program=program))
+        )
         with ThreadPoolExecutor(self.workers) as pool:
-            return list(pool.map(lambda example: self.run_one(example, system_prompt), examples))
+            return list(pool.map(call, examples))
 
 
-def category_accuracy(rollouts):
+def category_accuracy(rollouts, categories=CATEGORIES):
     return {
         category: sum(r["score"] for r in rollouts if r["category"] == category)
         / max(1, sum(r["category"] == category for r in rollouts))
-        for category in CATEGORIES
+        for category in categories
     }
 
 
 def heuristic_score(accuracy, baseline, regression_penalty):
     """Mean per-category accuracy, minus a penalty for each category that drops below baseline."""
-    regression = sum(max(0.0, baseline[c] - accuracy[c]) for c in CATEGORIES)
+    regression = sum(max(0.0, baseline[c] - accuracy[c]) for c in accuracy)
     return sum(accuracy.values()) / len(accuracy) - regression_penalty * regression
 
 
-def propose_candidates(reflection_lm, system_prompt, failures, k):
+def format_history_summary(history, baseline):
+    if not history:
+        return f"Baseline val accuracy: {baseline}. No prior rounds."
+    lines = [f"Baseline val accuracy: {baseline}"]
+    for h in history:
+        scored = [c for c in h.get("candidates", []) if "score" in c]
+        best_c = max(scored, key=lambda c: c["score"], default=None)
+        best_info = (
+            f"top_val={best_c['val_accuracy']} score={best_c['score']:.4f}"
+            if best_c
+            else "no candidate passed minibatch screen"
+        )
+        lines.append(
+            f"- Round {h['round']}: {h['minibatch_failures']} failures, {best_info}, promoted={h['promoted']}"
+        )
+    return "\n".join(lines)
+
+
+def diagnose_failures(reflection_lm, system_prompt, rollouts, history_summary=""):
+    """Analysis step (AutoIndex-style): summarize recurring error modes before proposing edits."""
+    blocks = []
+    for idx, r in enumerate(rollouts, 1):
+        rec = r["record"]
+        used = r.get("behavior_prompt") or "(none)"
+        blocks.append(
+            f"### Example {idx} (category={r.get('category', '?')}, score={r['score']}, "
+            f"prompt_chars={len(r.get('behavior_prompt') or '')})\n"
+            f"Prompt excerpt: {used[:300]}\n"
+            f"Inputs: {rec['Inputs']}\n"
+            f"Outputs: {rec['Generated Outputs']}\n"
+            f"Feedback: {rec['Feedback']}"
+        )
+    prompt = DIAGNOSIS_PROMPT.format(
+        current_prompt=system_prompt or "(no system prompt)",
+        history_summary=history_summary or "(none)",
+        rollouts_text="\n\n".join(blocks),
+    )
+    try:
+        return (reflection_lm(prompt) or "").strip()
+    except openai.APIError as error:  # fall back to single-stage reflection instead of aborting the run
+        print(f"  diagnosis call failed, falling back to single-stage: {error!r}", flush=True)
+        return ""
+
+
+def propose_candidates(
+    reflection_lm, system_prompt, failures, k, diagnosis=None, max_prompt_chars=None
+):
     """`failures` are rollouts tagged with the `behavior_prompt` that produced them."""
-    prompt = InstructionProposalSignature.prompt_renderer({
-        "current_instruction_doc": system_prompt or "(no system prompt)",
-        "dataset_with_feedback": [
-            {**r["record"], "System Prompt Used": r["behavior_prompt"] or "(none)", "Score": r["score"]}
-            for r in failures
-        ],
-        "prompt_template": REFLECTION_PROMPT,
-    })
+    length_rule = (
+        f"- Keep the entire prompt concise and strictly under {max_prompt_chars} characters.\n"
+        if max_prompt_chars
+        else ""
+    )
+    if diagnosis:
+        prompt = SYNTHESIS_PROMPT.format(
+            current_prompt=system_prompt or "(no system prompt)",
+            diagnosis=diagnosis,
+            length_rule=length_rule,
+        )
+    else:
+        template = REFLECTION_PROMPT + (f" {length_rule.strip()}" if length_rule else "")
+        prompt = InstructionProposalSignature.prompt_renderer({
+            "current_instruction_doc": system_prompt or "(no system prompt)",
+            "dataset_with_feedback": [
+                {**r["record"], "System Prompt Used": r["behavior_prompt"] or "(none)", "Score": r["score"]}
+                for r in failures
+            ],
+            "prompt_template": template,
+        })
     texts = []
     for _ in range(k):
         try:
-            texts.append(InstructionProposalSignature.output_extractor(reflection_lm(prompt))["new_instruction"])
+            candidate = InstructionProposalSignature.output_extractor(reflection_lm(prompt))[
+                "new_instruction"
+            ]
         except openai.APIError as error:  # a lost proposal only shrinks this round; crashing loses the whole run
             print(f"  reflection call failed, skipping this candidate: {error!r}", flush=True)
+            continue
+        if max_prompt_chars and len(candidate) > max_prompt_chars:
+            print(
+                f"  candidate rejected for length ({len(candidate)} > {max_prompt_chars} chars)",
+                flush=True,
+            )
+            continue
+        texts.append(candidate)
     return [t for t in dict.fromkeys(texts) if t and t != system_prompt]  # drop empty and duplicate proposals
 
 
-def optimize(adapter, reflection_lm, train, val, seed_prompt="", rounds=5, k=3,
-             minibatch_size=16, regression_penalty=0.0, replay_size=8, promotion_margin=0.02, seed=SEED):
+def optimize(
+    adapter, reflection_lm, train, val, seed_prompt="", rounds=5, k=3,
+    minibatch_size=16, regression_penalty=0.0, replay_size=8, promotion_margin=0.02,
+    seed=SEED, two_stage=False, max_prompt_chars=None, categories=CATEGORIES,
+):
     rng = random.Random(seed)
-    baseline = category_accuracy(adapter.evaluate(val, seed_prompt))
+    baseline = category_accuracy(adapter.evaluate(val, seed_prompt), categories)
     best = {"system_prompt": seed_prompt, "val_accuracy": baseline,
             "score": heuristic_score(baseline, baseline, regression_penalty)}
     history = []
@@ -228,8 +399,27 @@ def optimize(adapter, reflection_lm, train, val, seed_prompt="", rounds=5, k=3,
         if not failures:
             continue
         best_correct = sum(r["score"] for r in rollouts)
-        print(f"  reflecting on {len(failures)} failures + {len(replay)} replayed rollouts", flush=True)
-        for text in propose_candidates(reflection_lm, best["system_prompt"], failures + replay, k):
+        diagnosis = None
+        if two_stage:
+            print(f"  diagnosing {len(failures)} failures + {len(replay)} replayed rollouts", flush=True)
+            diagnosis = diagnose_failures(
+                reflection_lm,
+                best["system_prompt"],
+                failures + replay,
+                format_history_summary(history[:-1], baseline),
+            )
+            entry["diagnosis"] = diagnosis
+            print(f"  synthesizing {k} candidate prompts from diagnosis ({len(diagnosis)} chars)", flush=True)
+        else:
+            print(f"  reflecting on {len(failures)} failures + {len(replay)} replayed rollouts", flush=True)
+        for text in propose_candidates(
+            reflection_lm,
+            best["system_prompt"],
+            failures + replay,
+            k,
+            diagnosis=diagnosis or None,
+            max_prompt_chars=max_prompt_chars,
+        ):
             # Screen on the same minibatch first; only candidates that beat the current prompt there get a full VAL run.
             print(f"  screening candidate on {len(minibatch)} train questions", flush=True)
             correct = sum(r["score"] for r in adapter.evaluate(minibatch, text))
@@ -238,7 +428,7 @@ def optimize(adapter, reflection_lm, train, val, seed_prompt="", rounds=5, k=3,
                 print(f"  candidate screened out on minibatch ({correct:.0f} vs {best_correct:.0f} correct)")
                 continue
             print(f"  passed screen ({correct:.0f} vs {best_correct:.0f}); running {len(val)} val questions", flush=True)
-            accuracy = category_accuracy(adapter.evaluate(val, text))
+            accuracy = category_accuracy(adapter.evaluate(val, text), categories)
             candidate = {"system_prompt": text, "minibatch_correct": correct, "val_accuracy": accuracy,
                          "score": heuristic_score(accuracy, baseline, regression_penalty)}
             entry["candidates"].append(candidate)
@@ -306,10 +496,18 @@ def main():
                         help="Validation score gain needed to replace the best prompt; 0.02 is about 2 more "
                         "correct validation examples in either category.")
     parser.add_argument("--minibatch-size", type=int, default=16)
+    parser.add_argument("--categories", nargs="+", default=list(CATEGORIES),
+                        help="BFCL categories to optimize on (default: multi_turn_base irrelevance).")
+    parser.add_argument("--two-stage", action="store_true",
+                        help="Decouple reflection into Diagnose (failure clustering) -> Synthesize (prompt edits).")
+    parser.add_argument("--max-prompt-chars", type=int, default=None,
+                        help="Reject candidate prompts longer than this character budget.")
     parser.add_argument("--workers", type=int, default=5, choices=range(1, 11))
     args = parser.parse_args()
 
-    run_dir = PROJECT_ROOT / "output" / args.model
+    categories = tuple(args.categories)
+    suffix = "-two-stage" if args.two_stage else ""
+    run_dir = PROJECT_ROOT / "output" / f"{args.model}{suffix}"
     start_run_log(run_dir)
 
     settings = load_settings()
@@ -319,7 +517,7 @@ def main():
     reflection_model = args.reflection_model or args.model
     reflection_lm = make_reflection_lm(client, reflection_model)
 
-    train, val, test = load_examples()
+    train, val, test = load_examples(categories)
     print(f"Split sizes: train={len(train)} val={len(val)} test={len(test)}")
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
 
@@ -328,13 +526,21 @@ def main():
         rounds=args.rounds, k=args.candidates,
         minibatch_size=args.minibatch_size, regression_penalty=args.regression_penalty,
         replay_size=args.replay_size, promotion_margin=args.promotion_margin,
+        two_stage=args.two_stage, max_prompt_chars=args.max_prompt_chars, categories=categories,
     )
 
-    baseline_test = category_accuracy(adapter.evaluate(test, ""))
-    optimized_test = category_accuracy(adapter.evaluate(test, best["system_prompt"])) if best["system_prompt"] else baseline_test
+    baseline_test = category_accuracy(adapter.evaluate(test, ""), categories)
+    optimized_test = (
+        category_accuracy(adapter.evaluate(test, best["system_prompt"]), categories)
+        if best["system_prompt"]
+        else baseline_test
+    )
     report = {
         "model": args.model,
         "reflection_model": reflection_model,
+        "two_stage": args.two_stage,
+        "max_prompt_chars": args.max_prompt_chars,
+        "categories": list(categories),
         "best_system_prompt": best["system_prompt"],
         "val_accuracy": {"baseline": baseline_val, "optimized": best["val_accuracy"]},
         "test_accuracy": {"baseline": baseline_test, "optimized": optimized_test},
