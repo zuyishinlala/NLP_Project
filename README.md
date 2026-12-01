@@ -269,8 +269,26 @@ onto the same 40/20/40 split and BFCL scoring:
 
 # Test cross-model transfer of a learned program on held-out test
 .venv/bin/python -m scripts.autoindex_optimize \
-  --model DeepSeek-V4.1-Flash \
-  --eval-program output/GLM-5.3-autoindex/program.py
+  --model GLM-5.3 \
+  --eval-program output/DeepSeek-V4.1-Flash-autoindex/program.py
+
+# Keep runs seeded from different prompts apart (default folder is -autoindex-layered)
+.venv/bin/python -m scripts.autoindex_optimize \
+  --model GLM-5.3 \
+  --seed-prompt-from output/GLM-5.3-gepa/report.json \
+  --output-suffix -autoindex-on-gepa
+```
+
+3. **Joint full GEPA + representation program (`scripts/gepa_full.py --with-program`)**:
+   each GEPA candidate is a system prompt plus a representation program. GEPA's
+   round-robin selector updates one at a time: the prompt with GEPA's usual
+   reflection, the program with the AutoIndex Diagnose → Synthesize steps (a
+   program that fails the dry-run check is discarded before any rollout). The
+   Pareto set and merging cover both parts. Writes `report.json`, `program.py` and
+   `gepa_state/` to `output/<model>-gepa-autoindex/`:
+
+```bash
+.venv/bin/python -m scripts.gepa_full --model GLM-5.3 --with-program
 ```
 
 ### GEPA-inspired results (`gepa_optimize.py`)

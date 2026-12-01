@@ -560,6 +560,8 @@ def main():
                         help="Optional GEPA report.json whose best_system_prompt is kept fixed underneath the program.")
     parser.add_argument("--eval-program", type=Path,
                         help="Skip search and evaluate an existing program.py on held-out test (cross-model transfer).")
+    parser.add_argument("--output-suffix",
+                        help="Run folder suffix, e.g. -autoindex-on-gepa; keeps runs seeded from different prompts apart.")
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--candidates", type=int, default=3)
     parser.add_argument("--regression-penalty", type=float, default=0.5)
@@ -571,7 +573,9 @@ def main():
 
     categories = tuple(args.categories)
     seed_prompt = load_seed_prompt(args.seed_prompt_from)
-    if args.eval_program:
+    if args.output_suffix:
+        suffix = args.output_suffix
+    elif args.eval_program:
         suffix = "-autoindex-transfer"
     elif args.seed_prompt_from:
         suffix = "-autoindex-layered"
