@@ -3,7 +3,7 @@
 Rollouts vary between runs even at temperature 0.001 (mostly on multi_turn_base), so a single test
 run cannot separate two prompts that differ by a few examples. This script reruns the test split
 --repeats times for the no-prompt baseline, BFCL's own hand-written prompt, and the best prompt in each optimizer report
-(output/<model>/report.json from GEPA, output/opro/<model>/report.json from OPRO), and reports the
+(output/<model>-gepa/report.json from full GEPA, output/opro/<model>/report.json from OPRO), and reports the
 mean and sample standard deviation of each category's accuracy. No optimization is rerun.
 
 Every finished rollout is appended to output/eval/<model>/rollouts.jsonl, keyed by prompt text,
@@ -42,7 +42,7 @@ def bfcl_prompt():
 def load_prompts(model):
     """Named prompts to evaluate; a method with no saved report is skipped."""
     prompts = {"none": "", "bfcl": bfcl_prompt()}
-    for method, path in (("gepa", PROJECT_ROOT / "output" / model / "report.json"),
+    for method, path in (("gepa_full", PROJECT_ROOT / "output" / f"{model}-gepa" / "report.json"),
                          ("opro", PROJECT_ROOT / "output" / "opro" / model / "report.json")):
         if path.exists():
             prompts[method] = json.loads(path.read_text(encoding="utf-8"))["best_system_prompt"]
