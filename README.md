@@ -340,7 +340,27 @@ prompt (1328 rollouts, 8 full validation runs). Results are in
   categories (+5 and +5 correct examples, against −1 and +3), and the
   validation and test gains agree instead of the earlier overfitting.
 - Re-running the test split with the same prompt moved multi-turn accuracy by
-  3–5 examples, so this +10 gain is suggestive but not conclusive from one run.
+  3–5 examples, so the test split was evaluated a second time to check this gain.
+
+Second, independent test evaluation of the same two prompts on gpt-oss-120b
+(results in [output/prompt_transfer.json](./output/prompt_transfer.json)):
+
+```bash
+.venv/bin/python -m scripts.prompt_transfer --models gpt-oss-120b --prompts "no prompt" gpt-oss-120b-by-DeepSeek
+```
+
+| Test run | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| First (end of the GEPA run) | 70.00% → 76.25% (+5) | 88.54% → 93.75% (+5) |
+| Second | 71.25% → 76.25% (+4) | 90.62% → 93.75% (+3) |
+
+- The gain reproduced on both categories (+7 examples, against +10 the first
+  time). The optimized prompt scored exactly the same both times; only the
+  no-prompt baseline moved.
+- This shows the gain is not luck of one test evaluation. It does not show that
+  a new GEPA search would find an equally good prompt, which needs runs with
+  other seeds. The gain is a few examples per category, so it is a small,
+  consistent improvement, not a large one.
 
 ## Test a direct ARC chat request
 
