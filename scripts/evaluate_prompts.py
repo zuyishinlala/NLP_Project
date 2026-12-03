@@ -50,6 +50,8 @@ def load_methods(model):
     methods = {"none": ("", None), "bfcl": (bfcl_prompt(), None)}
     for method, path in (("gepa_inspired", out / model / "report.json"),
                          ("gepa_full", out / f"{model}-gepa" / "report.json"),
+                         # gpt-oss only: full GEPA with DeepSeek as the reflection model (its own reflection overfit)
+                         ("gepa_full_reflect_deepseek", out / f"{model}-gepa-reflect-DeepSeek" / "report.json"),
                          ("opro", out / "opro" / model / "report.json"),
                          ("two_stage", out / f"{model}-two-stage" / "report.json"),
                          ("autoindex", out / f"{model}-autoindex" / "report.json"),
