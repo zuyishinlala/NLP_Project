@@ -14,6 +14,7 @@ import copy
 import json
 import random
 import sys
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -225,6 +226,7 @@ class BFCLSystemPromptAdapter:
                     category,
                 )
         finally:
+            handler.client.close()  # each rollout builds its own client; free its sockets now, not at garbage collection
             for key in list(vars(multi_turn_utils)):
                 if run_name in key:
                     vars(multi_turn_utils).pop(key, None)
@@ -259,14 +261,20 @@ class BFCLSystemPromptAdapter:
             },
         }
 
+    def run_one_reconnecting(self, example, system_prompt, waits=(30, 60, 120, 240), **kwargs):
+        """Reruns a rollout from scratch after a lost connection; the SDK's own retries give up within seconds."""
+        for wait in waits:
+            try:
+                return self.run_one(example, system_prompt, **kwargs)
+            except openai.APIConnectionError as error:
+                print(f"  connection lost ({error.__cause__!r}); retrying this rollout in {wait}s", flush=True)
+                time.sleep(wait)
+        return self.run_one(example, system_prompt, **kwargs)  # still down after ~7 minutes: let the error stop the run
+
     def evaluate(self, examples, system_prompt, program=None):
-        call = (
-            (lambda example: self.run_one(example, system_prompt))
-            if program is None
-            else (lambda example: self.run_one(example, system_prompt, program=program))
-        )
+        kwargs = {} if program is None else {"program": program}
         with ThreadPoolExecutor(self.workers) as pool:
-            return list(pool.map(call, examples))
+            return list(pool.map(lambda example: self.run_one_reconnecting(example, system_prompt, **kwargs), examples))
 
 
 def category_accuracy(rollouts, categories=CATEGORIES):

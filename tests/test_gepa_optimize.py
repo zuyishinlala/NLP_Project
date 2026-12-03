@@ -76,6 +76,20 @@ class GepaOptimizeTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 adapter.run_one(irrelevance, "")
 
+    def test_lost_connection_reruns_the_rollout_then_gives_up(self):
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        lost = openai.APIConnectionError(request=None)
+        with patch.object(adapter, "run_one", side_effect=[lost, {"score": 1.0}]) as run_one:
+            self.assertEqual(adapter.run_one_reconnecting({}, "", waits=(0,)), {"score": 1.0})
+        self.assertEqual(run_one.call_count, 2)
+        with patch.object(adapter, "run_one", side_effect=[lost, lost]):
+            with self.assertRaises(openai.APIConnectionError):
+                adapter.run_one_reconnecting({}, "", waits=(0,))
+        # Other errors still stop at once instead of being retried.
+        with patch.object(adapter, "run_one", side_effect=[RuntimeError("bad"), {"score": 1.0}]):
+            with self.assertRaises(RuntimeError):
+                adapter.run_one_reconnecting({}, "", waits=(0,))
+
     def test_heuristic_score_penalizes_regressions(self):
         baseline = {"multi_turn_base": 0.5, "irrelevance": 0.8}
         candidate = {"multi_turn_base": 0.7, "irrelevance": 0.6}
