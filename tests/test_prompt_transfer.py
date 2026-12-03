@@ -40,6 +40,12 @@ class PromptTransferTests(unittest.TestCase):
         self.assertEqual(transfer_matrix(make, prompts, ["A"], test, matrix=matrix), matrix)
         self.assertEqual(made, ["A"])  # the fully finished second call builds no adapter
 
+    def test_accuracy_covers_the_requested_categories(self):
+        test = [{"category": "multi_turn_miss_func"}, {"category": "multi_turn_miss_param"}]
+        matrix = transfer_matrix(FakeAdapter, {"A": "for A"}, ["A"], test,
+                                 categories=("multi_turn_miss_func", "multi_turn_miss_param"))
+        self.assertEqual(matrix["A"]["A"], {"multi_turn_miss_func": 1.0, "multi_turn_miss_param": 1.0})
+
 
 if __name__ == "__main__":
     unittest.main()
