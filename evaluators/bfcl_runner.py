@@ -8,6 +8,8 @@ from dataclasses import replace
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
+import openai
+
 from core.config import Settings
 from llm.client import configure_bfcl_client
 from llm.schemas import EvaluationOptions
@@ -32,7 +34,9 @@ def _multi_threaded_inference_raise_on_403(
             exclude_state_log,
         )
     except Exception as error:
-        if getattr(error, "status_code", None) == 403:
+        # A 403 (off the VT VPN) or a dropped connection is not the model's answer;
+        # recording it would score the example as wrong, so stop and let the rerun resume.
+        if getattr(error, "status_code", None) == 403 or isinstance(error, openai.APIConnectionError):
             raise
 
         error_block = (

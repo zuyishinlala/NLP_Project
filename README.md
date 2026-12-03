@@ -40,8 +40,9 @@ category. If a category contains fewer examples, the runner uses all available
 examples; it never indexes beyond the category's data. Omit `--samples` to run
 all examples in each selected category. Repeating the same partial run reuses
 already generated responses; add `--overwrite` to generate them again.
-ARC HTTP 403 errors stop generation and are raised instead of being recorded as
-model results; other inference failures retain BFCL's per-example handling.
+ARC HTTP 403 errors (not on the VT VPN) and dropped connections stop generation
+and are raised instead of being recorded as wrong model results; rerun the same
+command to resume. Other inference failures retain BFCL's per-example handling.
 
 Run the default categories from the bundled BFCL v4 dataset files under
 `data/` (all available categories unless you narrow them with `--categories`):
@@ -106,8 +107,13 @@ The following BFCL v4 multi-turn scores are from
 | Rank | Model | Base | Missing function | Missing parameter | Long context |
 | ---: | --- | ---: | ---: | ---: | ---: |
 | 1 | ARC GLM-5.3 (FC) | 73.00% | 56.00% | 57.00% | 65.00% |
-| 2 | ARC gpt-oss-120b (FC) | 64.00% | 52.50% | 51.00% | 54.50% |
-| 3 | ARC DeepSeek-V4.1-Flash (FC) | 65.00% | 23.50% | 50.50% | 58.00% |
+| 2 | ARC DeepSeek-V4.1-Flash (FC) | 65.00% | 54.00%* | 50.50% | 58.00% |
+| 3 | ARC gpt-oss-120b (FC) | 64.00% | 52.50% | 51.00% | 54.50% |
+
+\* Rerun on 2026-12-03. The first run scored 23.50% because 103 of 200
+examples hit a dropped connection and were recorded as wrong; the rerun had no
+inference errors. Ranks are by the mean of the four columns (GLM-5.3 62.75%,
+DeepSeek-V4.1-Flash 56.88%, gpt-oss-120b 55.50%).
 
 ### Use a custom dataset
 
