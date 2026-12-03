@@ -276,7 +276,7 @@ onto the same 40/20/40 split and BFCL scoring:
 .venv/bin/python -m scripts.autoindex_optimize \
   --model GLM-5.3 \
   --seed-prompt-from output/GLM-5.3-gepa/report.json \
-  --output-suffix -autoindex-on-gepa
+  --output-suffix=-autoindex-on-gepa
 ```
 
 3. **Joint full GEPA + representation program (`scripts/gepa_full.py --with-program`)**:
