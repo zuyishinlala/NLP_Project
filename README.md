@@ -40,8 +40,9 @@ category. If a category contains fewer examples, the runner uses all available
 examples; it never indexes beyond the category's data. Omit `--samples` to run
 all examples in each selected category. Repeating the same partial run reuses
 already generated responses; add `--overwrite` to generate them again.
-ARC HTTP 403 errors stop generation and are raised instead of being recorded as
-model results; other inference failures retain BFCL's per-example handling.
+ARC HTTP 403 errors (not on the VT VPN) and dropped connections stop generation
+and are raised instead of being recorded as wrong model results; rerun the same
+command to resume. Other inference failures retain BFCL's per-example handling.
 
 Run the default categories from the bundled BFCL v4 dataset files under
 `data/` (all available categories unless you narrow them with `--categories`):
@@ -106,8 +107,13 @@ The following BFCL v4 multi-turn scores are from
 | Rank | Model | Base | Missing function | Missing parameter | Long context |
 | ---: | --- | ---: | ---: | ---: | ---: |
 | 1 | ARC GLM-5.3 (FC) | 73.00% | 56.00% | 57.00% | 65.00% |
-| 2 | ARC gpt-oss-120b (FC) | 64.00% | 52.50% | 51.00% | 54.50% |
-| 3 | ARC DeepSeek-V4.1-Flash (FC) | 65.00% | 23.50% | 50.50% | 58.00% |
+| 2 | ARC DeepSeek-V4.1-Flash (FC) | 65.00% | 54.00%* | 50.50% | 58.00% |
+| 3 | ARC gpt-oss-120b (FC) | 64.00% | 52.50% | 51.00% | 54.50% |
+
+\* Rerun on 2026-12-03. The first run scored 23.50% because 103 of 200
+examples hit a dropped connection and were recorded as wrong; the rerun had no
+inference errors. Ranks are by the mean of the four columns (GLM-5.3 62.75%,
+DeepSeek-V4.1-Flash 56.88%, gpt-oss-120b 55.50%).
 
 ### Use a custom dataset
 
@@ -377,6 +383,50 @@ Full GEPA validation accuracy, which chose the best prompt:
 - At equal cost, neither search method is clearly better: the differences are
   within a few test examples and each method was run with one seed.
 
+#### gpt-oss-120b with DeepSeek-V4.1-Flash as the reflection model
+
+To test whether gpt-oss-120b failed because it writes weak prompts as the
+reflection model, it was optimized again with DeepSeek-V4.1-Flash rewriting the
+prompt (1328 rollouts, 8 full validation runs). Results are in
+[output/gpt-oss-120b-gepa-reflect-DeepSeek/](./output/gpt-oss-120b-gepa-reflect-DeepSeek/).
+
+```bash
+.venv/bin/python -m scripts.gepa_full --model gpt-oss-120b --reflection-model DeepSeek-V4.1-Flash
+```
+
+| Reflection model | Split | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | --- | ---: | ---: |
+| gpt-oss-120b | Test | 70.00% → 68.75% | 89.58% → 92.71% |
+| DeepSeek-V4.1-Flash | Test | 70.00% → 76.25% | 88.54% → 93.75% |
+| gpt-oss-120b | Validation | 47.50% → 70.00% | 91.67% → 95.83% |
+| DeepSeek-V4.1-Flash | Validation | 52.50% → 62.50% | 93.75% → 97.92% |
+
+- With DeepSeek writing the prompt, gpt-oss-120b improved on both test
+  categories (+5 and +5 correct examples, against −1 and +3), and the
+  validation and test gains agree instead of the earlier overfitting.
+- Re-running the test split with the same prompt moved multi-turn accuracy by
+  3–5 examples, so the test split was evaluated a second time to check this gain.
+
+Second, independent test evaluation of the same two prompts on gpt-oss-120b
+(results in [output/prompt_transfer.json](./output/prompt_transfer.json)):
+
+```bash
+.venv/bin/python -m scripts.prompt_transfer --models gpt-oss-120b --prompts "no prompt" gpt-oss-120b-by-DeepSeek
+```
+
+| Test run | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| First (end of the GEPA run) | 70.00% → 76.25% (+5) | 88.54% → 93.75% (+5) |
+| Second | 71.25% → 76.25% (+4) | 90.62% → 93.75% (+3) |
+
+- The gain reproduced on both categories (+7 examples, against +10 the first
+  time). The optimized prompt scored exactly the same both times; only the
+  no-prompt baseline moved.
+- This shows the gain is not luck of one test evaluation. It does not show that
+  a new GEPA search would find an equally good prompt, which needs runs with
+  other seeds. The gain is a few examples per category, so it is a small,
+  consistent improvement, not a large one.
+
 ### Two-stage Diagnose → Synthesize results (`gepa_optimize.py --two-stage`)
 
 Each model ran 5 rounds, 3 candidates, replay size 8, regression penalty 0.5,
@@ -445,7 +495,10 @@ Held-out test accuracy (same 80 `multi_turn_base` and 96 `irrelevance` examples)
   **gpt-oss-120b**, it reached **93.75%** irrelevance (its highest irrelevance
   score across all methods).
 - **Standalone vs. layered:** On `gpt-oss-120b`, standalone AutoIndex was the
-  only method to improve held-out multi-turn accuracy (`65.00% → 67.50%`),
+  only method optimized with gpt-oss itself as the reflection model to improve
+  held-out multi-turn accuracy (`65.00% → 67.50%`); full GEPA with DeepSeek as
+  the reflection model improved it more (+5 and +4 examples over two test runs, see
+  [above](#gpt-oss-120b-with-deepseek-v41-flash-as-the-reflection-model)),
   learning a minimal whitespace-compacting + key-sorting + `{"tool", "result"}`
   envelope transform ([program.py](./output/gpt-oss-120b-autoindex/program.py)).
   Layering on top of DeepSeek's already-strong two-stage prompt (`83.75% /

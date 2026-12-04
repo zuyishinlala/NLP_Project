@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import openai
+
 import bfcl_eval._llm_response_generation as bfcl_generation
 import bfcl_eval.constants.eval_config as eval_config
 import bfcl_eval.eval_checker.eval_runner as bfcl_evaluator
@@ -44,6 +46,17 @@ class BfclHttpErrorTests(unittest.TestCase):
             )
 
         self.assertIs(raised.exception, error)
+
+    def test_lost_connection_is_raised_instead_of_becoming_a_result(self):
+        error = openai.APIConnectionError(request=None)
+
+        with self.assertRaises(openai.APIConnectionError):
+            _multi_threaded_inference_raise_on_403(
+                FailingHandler(error),
+                {"id": "multi_turn_miss_func_0", "function": []},
+                False,
+                False,
+            )
 
     def test_other_inference_errors_keep_bfcl_recording_behavior(self):
         error = HttpError(500)

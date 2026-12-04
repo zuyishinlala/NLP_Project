@@ -1,0 +1,21 @@
+{
+  "prompt_sources": {
+    "GLM-5.3": "output/GLM-5.3-gepa/report.json",
+    "DeepSeek-V4.1-Flash": "output/DeepSeek-V4.1-Flash-gepa/report.json",
+    "gpt-oss-120b-by-DeepSeek": "output/gpt-oss-120b-gepa-reflect-DeepSeek/report.json"
+  },
+  "categories": [
+    "multi_turn_miss_func"
+  ],
+  "test_size": 200,
+  "accuracy": {
+    "DeepSeek-V4.1-Flash": {
+      "no prompt": {
+        "multi_turn_miss_func": 0.555
+      },
+      "DeepSeek-V4.1-Flash": {
+        "multi_turn_miss_func": 0.575
+      }
+    }
+  }
+}
