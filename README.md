@@ -426,6 +426,9 @@ Second, independent test evaluation of the same two prompts on gpt-oss-120b
   a new GEPA search would find an equally good prompt, which needs runs with
   other seeds. The gain is a few examples per category, so it is a small,
   consistent improvement, not a large one.
+- Three later repeats of the same prompt on the same split did not reproduce the
+  multi-turn gain (65.00–70.00%, see
+  [Repeated test evaluation](#repeated-test-evaluation-evaluate_promptspy)).
 
 ### Two-stage Diagnose → Synthesize results (`gepa_optimize.py --two-stage`)
 
