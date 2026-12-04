@@ -111,6 +111,19 @@ def _clip(value):
     return (value if isinstance(value, str) else json.dumps(value, default=str))[:MAX_TRACE_CHARS]
 
 
+def _leaves(value):
+    """BFCL reports tokens and latency as a number (single turn) or nested per-turn, per-step lists."""
+    return [x for v in value for x in _leaves(v)] if isinstance(value, list) else [value or 0]
+
+
+def usage(metadata):
+    """Server-reported tokens, latency (seconds) and model calls for one rollout."""
+    calls = _leaves(metadata.get("latency", []))
+    return {"input_tokens": sum(_leaves(metadata.get("input_token_count", []))),
+            "output_tokens": sum(_leaves(metadata.get("output_token_count", []))),
+            "latency": sum(calls), "model_calls": len(calls)}
+
+
 def _summarize_inference_log(outputs):
     """Render BFCL's multi-turn inference_log as plain turns so harness keys never leak into prompts."""
     if not isinstance(outputs, list) or not any(
@@ -259,6 +272,7 @@ class BFCLSystemPromptAdapter:
                 "Generated Outputs": _clip(outputs),
                 "Feedback": feedback,
             },
+            "usage": usage(metadata),
         }
 
     def run_one_reconnecting(self, example, system_prompt, waits=(30, 60, 120, 240), **kwargs):
