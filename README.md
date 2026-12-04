@@ -700,14 +700,21 @@ of test accuracy over 3 repeats, then a paired two-sided sign test against
 | none, gepa_inspired, opro | prompt | 67.08% ± 1.91 | 88.54% ± 1.04 |
 | bfcl | prompt | 67.08% ± 2.60 (15+/15−, p=1.000) | 92.71% ± 1.04 (7+/2−, p=0.180) |
 | gepa_full, autoindex_on_gepa | prompt | 68.33% ± 4.73 (15+/13−, p=0.851) | **93.75% ± 1.04 (9+/0−, p=0.004)** |
+| gepa_full_reflect_deepseek | prompt | 67.50% ± 2.50 (18+/12−, p=0.362) | 92.71% ± 0.00 (7+/1−, p=0.070) |
 | two_stage | prompt | 68.75% ± 2.50 (14+/11−, p=0.690) | 84.72% ± 0.60 (3+/6−, p=0.508) |
 | gepa_autoindex | program | 72.08% ± 1.91 (19+/10−, p=0.136) | **92.71% ± 1.04 (8+/1−, p=0.039)** |
 | autoindex | program | 68.75% ± 1.25 (10+/8−, p=0.815) | 90.62% ± 0.00 (5+/1−, p=0.219) |
 | autoindex_transfer | program | 66.67% ± 4.73 (9+/7−, p=0.804) | **94.44% ± 0.60 (8+/0−, p=0.008)** |
 
 Rows that share a line had identical prompts and programs (gpt-oss-120b's
-GEPA-inspired and OPRO searches kept the empty prompt). `gepa_full_reflect_deepseek`
-has not been evaluated in repeated runs yet.
+GEPA-inspired and OPRO searches kept the empty prompt).
+
+`gepa_full_reflect_deepseek` (gpt-oss-120b with DeepSeek writing the prompt)
+scored 76.25% multi-turn in both earlier test runs
+([above](#gpt-oss-120b-with-deepseek-v41-flash-as-the-reflection-model)), but
+65.00%, 67.50% and 70.00% in these three repeats, with the same prompt and test
+split. Over all five runs its multi-turn gain over `none` is not established;
+its irrelevance gain (92.71%) is consistent but not significant here (p=0.070).
 
 - **Irrelevance gains are real.** Almost every optimized method beats `none`
   significantly, with at most a few examples getting worse. The largest means
