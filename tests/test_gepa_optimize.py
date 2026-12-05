@@ -1,7 +1,9 @@
 import ast
 import json
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from bfcl_eval.eval_checker.multi_turn_eval import multi_turn_utils
@@ -76,6 +78,20 @@ class GepaOptimizeTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 adapter.run_one(irrelevance, "")
 
+    def test_lost_connection_reruns_the_rollout_then_gives_up(self):
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        lost = openai.APIConnectionError(request=None)
+        with patch.object(adapter, "run_one", side_effect=[lost, {"score": 1.0}]) as run_one:
+            self.assertEqual(adapter.run_one_reconnecting({}, "", waits=(0,)), {"score": 1.0})
+        self.assertEqual(run_one.call_count, 2)
+        with patch.object(adapter, "run_one", side_effect=[lost, lost]):
+            with self.assertRaises(openai.APIConnectionError):
+                adapter.run_one_reconnecting({}, "", waits=(0,))
+        # Other errors still stop at once instead of being retried.
+        with patch.object(adapter, "run_one", side_effect=[RuntimeError("bad"), {"score": 1.0}]):
+            with self.assertRaises(RuntimeError):
+                adapter.run_one_reconnecting({}, "", waits=(0,))
+
     def test_heuristic_score_penalizes_regressions(self):
         baseline = {"multi_turn_base": 0.5, "irrelevance": 0.8}
         candidate = {"multi_turn_base": 0.7, "irrelevance": 0.6}
@@ -101,6 +117,35 @@ class GepaOptimizeTests(unittest.TestCase):
         self.assertEqual(baseline, {"multi_turn_base": 0.0, "irrelevance": 0.0})
         self.assertTrue(history[0]["promoted"])
         self.assertEqual(history[1]["minibatch_failures"], 0)  # perfect prompt: nothing to reflect on
+
+    def test_rerun_replays_checkpoint_without_calling_arc(self):
+        from scripts.autoindex_optimize import Checkpoint
+
+        examples = [{"category": c, "id": i, "entry": {"id": f"{c}_{i}"}}
+                    for c in ("multi_turn_base", "irrelevance") for i in range(3)]
+        calls = []
+
+        def fake_run_one(example, system_prompt):
+            calls.append("rollout")
+            record = {"Inputs": "q", "Generated Outputs": "a", "Feedback": "be careful"}
+            return {"id": example["id"], "category": example["category"],
+                    "score": float("careful" in system_prompt), "record": record}
+
+        def run(path):
+            adapter = BFCLSystemPromptAdapter("m", 1)
+            checkpoint = Checkpoint(path)
+            proposals = iter(["```\nBe sloppy.\n```", "```\nBe careful.\n```"] * 4)
+            adapter.run_one = checkpoint.wrap_run_one(fake_run_one)
+            lm = checkpoint.wrap_lm(lambda prompt: calls.append("reply") or next(proposals))
+            best, _, history = optimize(adapter, lm, examples, examples, rounds=2, k=2, minibatch_size=4)
+            return best["system_prompt"], history
+
+        with tempfile.TemporaryDirectory() as tmp:
+            first = run(Path(tmp) / "checkpoint.jsonl")
+            made = len(calls)
+            self.assertEqual(run(Path(tmp) / "checkpoint.jsonl"), first)
+        self.assertGreater(made, 0)
+        self.assertEqual(len(calls), made)  # the rerun was served entirely from the checkpoint
 
     def test_reflection_replays_rollouts_from_earlier_prompts(self):
         adapter = BFCLSystemPromptAdapter("m", 1)

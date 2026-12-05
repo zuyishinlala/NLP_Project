@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import statistics
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -34,6 +35,8 @@ from scripts.gepa_optimize import (
 # Run folders of methods retrained on all five categories end in this, next to the original runs.
 TRAINED_SUFFIX = "-all5"
 PHASES = {"transfer": NEW_CATEGORIES, "trained": ALL_CATEGORIES}
+
+USAGE_FIELDS = ("input_tokens", "output_tokens", "latency", "model_calls")
 
 
 def _hash(text, program=None):
@@ -58,6 +61,8 @@ def load_methods(model, suffix=""):
     methods = {} if suffix else {"none": ("", None), "bfcl": (bfcl_prompt(), None)}
     for method, path in (("gepa_inspired", out / f"{model}{suffix}" / "report.json"),
                          ("gepa_full", out / f"{model}-gepa{suffix}" / "report.json"),
+                         # gpt-oss only: full GEPA with DeepSeek as the reflection model (its own reflection overfit)
+                         ("gepa_full_reflect_deepseek", out / f"{model}-gepa-reflect-DeepSeek{suffix}" / "report.json"),
                          ("opro", out / "opro" / f"{model}{suffix}" / "report.json"),
                          ("two_stage", out / f"{model}-two-stage{suffix}" / "report.json"),
                          ("autoindex", out / f"{model}-autoindex{suffix}" / "report.json"),
@@ -115,10 +120,16 @@ def summarize(rows, methods, repeats, categories=CATEGORIES):
                           if ph == h and rep == repeat and r["category"] == category]
                 if scores:
                     runs.append(sum(scores) / len(scores))
+            # Rows saved before usage was recorded have no usage fields, so cost averages only newer rows.
+            measured = [r for (ph, _, _), r in by_key.items()
+                        if ph == h and r["category"] == category and "latency" in r]
             per_category[category] = {
                 "mean": statistics.fmean(runs) if runs else None,
                 "std": statistics.stdev(runs) if len(runs) > 1 else None,
                 "runs": runs,
+                "usage_per_example": {k: statistics.fmean(r[k] for r in measured) for k in USAGE_FIELDS}
+                                     if measured else None,
+                "usage_rollouts": len(measured),
             }
             if name != "none" and "none" in methods:
                 mine, base = example_means(h, category), example_means(_hash(*methods["none"]), category)
@@ -129,8 +140,10 @@ def summarize(rows, methods, repeats, categories=CATEGORIES):
     return summary
 
 
-def evaluate(adapter, methods, test, repeats, rollouts_path, workers):
-    """Runs every (method, repeat, example) not yet in rollouts_path, appending each result as it finishes."""
+def evaluate(adapter, methods, test, repeats, rollouts_path, workers, traces_path=None):
+    """Runs every (method, repeat, example) not yet in rollouts_path, appending each result as it finishes.
+    With traces_path, each new rollout is also appended there with BFCL's error_type and its trace
+    (inputs, model calls, checker feedback), so the main file stays small."""
     rows = []
     if rollouts_path.exists():
         for line in rollouts_path.read_text(encoding="utf-8").splitlines():
@@ -146,16 +159,23 @@ def evaluate(adapter, methods, test, repeats, rollouts_path, workers):
             if (_hash(*pair), repeat, example["entry"]["id"]) not in done]
     print(f"{len(done)} rollouts already saved, {len(jobs)} to run", flush=True)
 
-    with open(rollouts_path, "a", encoding="utf-8") as out:
+    if traces_path:
+        traces_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(rollouts_path, "a", encoding="utf-8") as out, \
+            open(traces_path or os.devnull, "a", encoding="utf-8") as trace_out:
         def one(job):
             (text, code), repeat, example = job
             # Errors propagate: a failed call must not count as a text answer.
-            rollout = (adapter.run_one(example, text) if code is None
-                       else adapter.run_one(example, text, program=programs[code]))
+            rollout = (adapter.run_one_reconnecting(example, text) if code is None
+                       else adapter.run_one_reconnecting(example, text, program=programs[code]))
             row = {"prompt_hash": _hash(text, code), "repeat": repeat, "id": rollout["id"],
-                   "category": rollout["category"], "score": rollout["score"]}
+                   "category": rollout["category"], "score": rollout["score"], **rollout.get("usage", {})}
             out.write(json.dumps(row) + "\n")
             out.flush()
+            if traces_path:
+                trace_out.write(json.dumps({**row, "error_type": rollout.get("error_type"),
+                                            "record": rollout["record"]}) + "\n")
+                trace_out.flush()
             return row
 
         with ThreadPoolExecutor(workers) as pool:
@@ -176,9 +196,12 @@ def main():
                         help="transfer: saved methods on the three categories they never trained on. "
                         "trained: all five categories, adding the methods retrained on them (folders ending "
                         f"in {TRAINED_SUFFIX}). Omit for the original multi_turn_base + irrelevance run.")
-    parser.add_argument("--categories", nargs="+", help="Override the phase's categories.")
+    parser.add_argument("--categories", nargs="+", choices=ALL_CATEGORIES, help="Override the phase's categories.")
     parser.add_argument("--methods", nargs="+",
                         help="Only run these methods (names as in load_methods); omit for all saved methods.")
+    parser.add_argument("--traces", action="store_true",
+                        help="Also save the trace and BFCL error type of each rollout this run adds, in "
+                             "output/eval/<model>-traces/rollouts.jsonl (for scripts/error_analysis.py).")
     args = parser.parse_args()
 
     run_dir = PROJECT_ROOT / "output" / "eval" / args.model
@@ -198,7 +221,8 @@ def main():
             print(f"Method {name!r} has no saved report for {args.model} (or is misspelled); skipping it.", flush=True)
         methods = {k: v for k, v in methods.items() if k == "none" or k in args.methods}  # "none" for the sign tests
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
-    summary = evaluate(adapter, methods, test, args.repeats, run_dir / "rollouts.jsonl", args.workers)
+    traces_path = run_dir.with_name(f"{args.model}-traces") / "rollouts.jsonl" if args.traces else None
+    summary = evaluate(adapter, methods, test, args.repeats, run_dir / "rollouts.jsonl", args.workers, traces_path)
 
     report = {"model": args.model, "phase": args.phase, "categories": list(categories), "repeats": args.repeats,
               "test_size": len(test), "methods": summary}

@@ -1,0 +1,898 @@
+[
+  {
+    "model": "GLM-5.3",
+    "method": "none",
+    "group": "prompt",
+    "prompt_chars": 0,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.784375,
+        "usage_per_example": {
+          "input_tokens": 55074.4875,
+          "output_tokens": 2250.51875,
+          "latency": 54.303324377536775,
+          "model_calls": 11.83125
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.765625,
+        "usage_per_example": {
+          "input_tokens": 269.7395833333333,
+          "output_tokens": 448.5833333333333,
+          "latency": 11.15253068258365,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "bfcl",
+    "group": "prompt",
+    "prompt_chars": 689,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.765625,
+        "usage_per_example": {
+          "input_tokens": 57253.475,
+          "output_tokens": 2213.0625,
+          "latency": 56.991185662150386,
+          "model_calls": 12.0
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.7630208333333334,
+        "usage_per_example": {
+          "input_tokens": 410.7395833333333,
+          "output_tokens": 421.0,
+          "latency": 10.855378702282906,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "gepa_inspired",
+    "group": "prompt",
+    "prompt_chars": 3422,
+    "search_rollouts": 1360,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.8,
+        "usage_per_example": {
+          "input_tokens": 57082.875,
+          "output_tokens": 2215.7375,
+          "latency": 64.9075327783823,
+          "model_calls": 10.975
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9036458333333334,
+        "usage_per_example": {
+          "input_tokens": 954.7395833333334,
+          "output_tokens": 457.9583333333333,
+          "latency": 13.694751560688019,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "gepa_full",
+    "group": "prompt",
+    "prompt_chars": 12815,
+    "search_rollouts": 1384,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.8375,
+        "usage_per_example": {
+          "input_tokens": 83827.2125,
+          "output_tokens": 2628.44375,
+          "latency": 61.84091736823321,
+          "model_calls": 11.5875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.84375,
+        "usage_per_example": {
+          "input_tokens": 2872.7395833333335,
+          "output_tokens": 581.7291666666666,
+          "latency": 15.56040437767903,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "opro",
+    "group": "prompt",
+    "prompt_chars": 3997,
+    "search_rollouts": 1024,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.75625,
+        "usage_per_example": {
+          "input_tokens": 61135.75,
+          "output_tokens": 2839.275,
+          "latency": 68.29203651845455,
+          "model_calls": 11.2875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9192708333333333,
+        "usage_per_example": {
+          "input_tokens": 1052.7395833333333,
+          "output_tokens": 676.8645833333334,
+          "latency": 16.817963550488155,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "two_stage",
+    "group": "prompt",
+    "prompt_chars": 2593,
+    "search_rollouts": 800,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.7312500000000001,
+        "usage_per_example": {
+          "input_tokens": 58935.4875,
+          "output_tokens": 2807.125,
+          "latency": 66.84405560791492,
+          "model_calls": 11.375
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9088541666666666,
+        "usage_per_example": {
+          "input_tokens": 775.7395833333334,
+          "output_tokens": 634.65625,
+          "latency": 15.95062137891849,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "autoindex",
+    "group": "program",
+    "prompt_chars": 0,
+    "search_rollouts": 272,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.796875,
+        "usage_per_example": {
+          "input_tokens": 65835.375,
+          "output_tokens": 2344.6625,
+          "latency": 62.84109741151333,
+          "model_calls": 11.45
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9322916666666667,
+        "usage_per_example": {
+          "input_tokens": 353.59375,
+          "output_tokens": 515.53125,
+          "latency": 14.748461291193962,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "autoindex_transfer",
+    "group": "program",
+    "prompt_chars": 0,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.79375,
+        "usage_per_example": {
+          "input_tokens": 63862.975,
+          "output_tokens": 2337.6,
+          "latency": 66.5653172045946,
+          "model_calls": 11.4625
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.8541666666666667,
+        "usage_per_example": {
+          "input_tokens": 306.6666666666667,
+          "output_tokens": 571.6979166666666,
+          "latency": 16.464028266568977,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "autoindex_on_gepa",
+    "group": "program",
+    "prompt_chars": 12815,
+    "search_rollouts": 512,
+    "search_rollouts_with_prompt": 1896,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.85,
+        "usage_per_example": {
+          "input_tokens": 107873.0125,
+          "output_tokens": 2532.8875,
+          "latency": 68.76504039764404,
+          "model_calls": 11.45
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9192708333333333,
+        "usage_per_example": {
+          "input_tokens": 2950.7395833333335,
+          "output_tokens": 501.8541666666667,
+          "latency": 13.15584289530913,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "GLM-5.3",
+    "method": "gepa_autoindex",
+    "group": "prompt",
+    "prompt_chars": 4853,
+    "search_rollouts": 1372,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.8500000000000001,
+        "usage_per_example": {
+          "input_tokens": 60632.825,
+          "output_tokens": 2381.3,
+          "latency": 61.552438262104985,
+          "model_calls": 11.0875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.8697916666666667,
+        "usage_per_example": {
+          "input_tokens": 1230.7395833333333,
+          "output_tokens": 502.25,
+          "latency": 12.240954438845316,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "none",
+    "group": "prompt",
+    "prompt_chars": 0,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.659375,
+        "usage_per_example": {
+          "input_tokens": 62072.1125,
+          "output_tokens": 1777.7625,
+          "latency": 24.537093439698218,
+          "model_calls": 12.075
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.7786458333333334,
+        "usage_per_example": {
+          "input_tokens": 405.4583333333333,
+          "output_tokens": 476.3854166666667,
+          "latency": 8.244082815945148,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "bfcl",
+    "group": "prompt",
+    "prompt_chars": 689,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.684375,
+        "usage_per_example": {
+          "input_tokens": 61801.6375,
+          "output_tokens": 1581.9875,
+          "latency": 22.120588105916976,
+          "model_calls": 11.925
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.8854166666666666,
+        "usage_per_example": {
+          "input_tokens": 546.4583333333334,
+          "output_tokens": 249.53125,
+          "latency": 4.485656037926674,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "gepa_inspired",
+    "group": "prompt",
+    "prompt_chars": 4101,
+    "search_rollouts": 888,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.8125,
+        "usage_per_example": {
+          "input_tokens": 79778.1625,
+          "output_tokens": 1863.2875,
+          "latency": 26.42250509262085,
+          "model_calls": 13.2875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9244791666666666,
+        "usage_per_example": {
+          "input_tokens": 1203.4583333333333,
+          "output_tokens": 296.5416666666667,
+          "latency": 3.978730214138826,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "gepa_full",
+    "group": "prompt",
+    "prompt_chars": 8599,
+    "search_rollouts": 1312,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.8,
+        "usage_per_example": {
+          "input_tokens": 87252.0,
+          "output_tokens": 1926.375,
+          "latency": 31.324033322930337,
+          "model_calls": 12.6625
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9427083333333334,
+        "usage_per_example": {
+          "input_tokens": 2116.4583333333335,
+          "output_tokens": 306.875,
+          "latency": 6.193759207924207,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "opro",
+    "group": "prompt",
+    "prompt_chars": 2839,
+    "search_rollouts": 1024,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.759375,
+        "usage_per_example": {
+          "input_tokens": 63648.3125,
+          "output_tokens": 1493.35,
+          "latency": 22.826243501901626,
+          "model_calls": 11.625
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9401041666666666,
+        "usage_per_example": {
+          "input_tokens": 933.4583333333334,
+          "output_tokens": 280.2708333333333,
+          "latency": 5.517335499326388,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "two_stage",
+    "group": "prompt",
+    "prompt_chars": 3728,
+    "search_rollouts": 792,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.8375,
+        "usage_per_example": {
+          "input_tokens": 66470.425,
+          "output_tokens": 1595.7375,
+          "latency": 26.452474930882452,
+          "model_calls": 11.55
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9348958333333334,
+        "usage_per_example": {
+          "input_tokens": 1115.4583333333333,
+          "output_tokens": 384.09375,
+          "latency": 8.541448786854744,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "autoindex",
+    "group": "program",
+    "prompt_chars": 0,
+    "search_rollouts": 528,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.684375,
+        "usage_per_example": {
+          "input_tokens": 69853.5375,
+          "output_tokens": 1813.825,
+          "latency": 27.33730881810188,
+          "model_calls": 11.5875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.8697916666666666,
+        "usage_per_example": {
+          "input_tokens": 442.1875,
+          "output_tokens": 358.5,
+          "latency": 6.7744612867633505,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "autoindex_transfer",
+    "group": "program",
+    "prompt_chars": 0,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.65625,
+        "usage_per_example": {
+          "input_tokens": 63548.925,
+          "output_tokens": 1756.9625,
+          "latency": 25.78631509244442,
+          "model_calls": 12.3125
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.8020833333333334,
+        "usage_per_example": {
+          "input_tokens": 405.3125,
+          "output_tokens": 414.4895833333333,
+          "latency": 6.297353133559227,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "autoindex_on_two_stage",
+    "group": "prompt",
+    "prompt_chars": 3728,
+    "search_rollouts": 632,
+    "search_rollouts_with_prompt": 1424,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.8375,
+        "usage_per_example": {
+          "input_tokens": 66470.425,
+          "output_tokens": 1595.7375,
+          "latency": 26.452474930882452,
+          "model_calls": 11.55
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9348958333333334,
+        "usage_per_example": {
+          "input_tokens": 1115.4583333333333,
+          "output_tokens": 384.09375,
+          "latency": 8.541448786854744,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "autoindex_on_gepa",
+    "group": "program",
+    "prompt_chars": 8599,
+    "search_rollouts": 408,
+    "search_rollouts_with_prompt": 1720,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.79375,
+        "usage_per_example": {
+          "input_tokens": 101973.65,
+          "output_tokens": 1939.9875,
+          "latency": 24.886606180667876,
+          "model_calls": 12.75
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9583333333333334,
+        "usage_per_example": {
+          "input_tokens": 2176.6458333333335,
+          "output_tokens": 263.9270833333333,
+          "latency": 4.517925674716632,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "DeepSeek-V4.1-Flash",
+    "method": "gepa_autoindex",
+    "group": "program",
+    "prompt_chars": 3683,
+    "search_rollouts": 1320,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.784375,
+        "usage_per_example": {
+          "input_tokens": 104540.7625,
+          "output_tokens": 1674.2875,
+          "latency": 22.39283981323242,
+          "model_calls": 12.125
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9505208333333333,
+        "usage_per_example": {
+          "input_tokens": 1244.0520833333333,
+          "output_tokens": 274.2083333333333,
+          "latency": 4.622714909414451,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "none",
+    "group": "prompt",
+    "prompt_chars": 0,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.684375,
+        "usage_per_example": {
+          "input_tokens": 36122.85,
+          "output_tokens": 886.2125,
+          "latency": 8.482552236318588,
+          "model_calls": 11.1
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.890625,
+        "usage_per_example": {
+          "input_tokens": 201.4375,
+          "output_tokens": 776.59375,
+          "latency": 5.68873830139637,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "bfcl",
+    "group": "prompt",
+    "prompt_chars": 689,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.659375,
+        "usage_per_example": {
+          "input_tokens": 38138.7875,
+          "output_tokens": 919.725,
+          "latency": 8.61856310069561,
+          "model_calls": 11.15
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9270833333333334,
+        "usage_per_example": {
+          "input_tokens": 343.4375,
+          "output_tokens": 188.16666666666666,
+          "latency": 1.4598463426033657,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "gepa_inspired",
+    "group": "prompt",
+    "prompt_chars": 0,
+    "search_rollouts": 760,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.684375,
+        "usage_per_example": {
+          "input_tokens": 36122.85,
+          "output_tokens": 886.2125,
+          "latency": 8.482552236318588,
+          "model_calls": 11.1
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.890625,
+        "usage_per_example": {
+          "input_tokens": 201.4375,
+          "output_tokens": 776.59375,
+          "latency": 5.68873830139637,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "gepa_full",
+    "group": "prompt",
+    "prompt_chars": 6609,
+    "search_rollouts": 1408,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.678125,
+        "usage_per_example": {
+          "input_tokens": 53633.0875,
+          "output_tokens": 1186.2125,
+          "latency": 10.807665833830834,
+          "model_calls": 11.3375
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9375,
+        "usage_per_example": {
+          "input_tokens": 1647.4375,
+          "output_tokens": 269.6875,
+          "latency": 2.029644956191381,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "gepa_full_reflect_deepseek",
+    "group": "prompt",
+    "prompt_chars": 9097,
+    "search_rollouts": 1328,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.696875,
+        "usage_per_example": {
+          "input_tokens": 58186.75,
+          "output_tokens": 998.0375,
+          "latency": 9.562895557284355,
+          "model_calls": 11.4875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9296875,
+        "usage_per_example": {
+          "input_tokens": 1988.4375,
+          "output_tokens": 282.6770833333333,
+          "latency": 2.44138852506876,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "opro",
+    "group": "prompt",
+    "prompt_chars": 0,
+    "search_rollouts": 1024,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.684375,
+        "usage_per_example": {
+          "input_tokens": 36122.85,
+          "output_tokens": 886.2125,
+          "latency": 8.482552236318588,
+          "model_calls": 11.1
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.890625,
+        "usage_per_example": {
+          "input_tokens": 201.4375,
+          "output_tokens": 776.59375,
+          "latency": 5.68873830139637,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "two_stage",
+    "group": "prompt",
+    "prompt_chars": 1989,
+    "search_rollouts": 936,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.69375,
+        "usage_per_example": {
+          "input_tokens": 40382.5625,
+          "output_tokens": 1019.9375,
+          "latency": 10.440945959091186,
+          "model_calls": 11.0625
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.8463541666666666,
+        "usage_per_example": {
+          "input_tokens": 593.4375,
+          "output_tokens": 365.3020833333333,
+          "latency": 2.9730839853485427,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "autoindex",
+    "group": "program",
+    "prompt_chars": 0,
+    "search_rollouts": 392,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.696875,
+        "usage_per_example": {
+          "input_tokens": 38188.425,
+          "output_tokens": 925.4,
+          "latency": 8.944289600849151,
+          "model_calls": 11.475
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9036458333333334,
+        "usage_per_example": {
+          "input_tokens": 201.58333333333334,
+          "output_tokens": 775.2395833333334,
+          "latency": 5.677571492890517,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "autoindex_transfer",
+    "group": "program",
+    "prompt_chars": 0,
+    "search_rollouts": 0,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.675,
+        "usage_per_example": {
+          "input_tokens": 46195.4125,
+          "output_tokens": 938.75,
+          "latency": 18.669678673148155,
+          "model_calls": 10.9875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9401041666666666,
+        "usage_per_example": {
+          "input_tokens": 239.08333333333334,
+          "output_tokens": 815.1666666666666,
+          "latency": 16.708893184860546,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "autoindex_on_gepa",
+    "group": "prompt",
+    "prompt_chars": 6609,
+    "search_rollouts": 232,
+    "search_rollouts_with_prompt": 1640,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.678125,
+        "usage_per_example": {
+          "input_tokens": 53633.0875,
+          "output_tokens": 1186.2125,
+          "latency": 10.807665833830834,
+          "model_calls": 11.3375
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9375,
+        "usage_per_example": {
+          "input_tokens": 1647.4375,
+          "output_tokens": 269.6875,
+          "latency": 2.029644956191381,
+          "model_calls": 1.0
+        }
+      }
+    }
+  },
+  {
+    "model": "gpt-oss-120b",
+    "method": "gepa_autoindex",
+    "group": "program",
+    "prompt_chars": 6896,
+    "search_rollouts": 1301,
+    "search_rollouts_with_prompt": null,
+    "test": {
+      "multi_turn_base": {
+        "accuracy": 0.715625,
+        "usage_per_example": {
+          "input_tokens": 54618.6875,
+          "output_tokens": 1034.8625,
+          "latency": 22.980981096625328,
+          "model_calls": 11.2875
+        }
+      },
+      "irrelevance": {
+        "accuracy": 0.9270833333333334,
+        "usage_per_example": {
+          "input_tokens": 1779.4375,
+          "output_tokens": 318.3229166666667,
+          "latency": 6.617120864490668,
+          "model_calls": 1.0
+        }
+      }
+    }
+  }
+]

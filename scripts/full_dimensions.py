@@ -26,17 +26,18 @@ from scripts.gepa_optimize import ALL_CATEGORIES
 MODELS = ("GLM-5.3", "DeepSeek-V4.1-Flash", "gpt-oss-120b")
 # Module, extra arguments and run folder (relative to output/) of each optimizer retrained in the trained phase.
 # Settings match the saved runs; autoindex's --output-suffix replaces its folder suffix instead of appending.
+# Suffixes use the --flag=value form: argparse reads a separate "-all5" as an unknown flag.
 TRAINING = {
-    "gepa_inspired": ("scripts.gepa_optimize", ["--regression-penalty", "0.5", "--output-suffix", TRAINED_SUFFIX],
+    "gepa_inspired": ("scripts.gepa_optimize", ["--regression-penalty", "0.5", "--output-suffix=" + TRAINED_SUFFIX],
                       "{model}" + TRAINED_SUFFIX),
     "two_stage": ("scripts.gepa_optimize",
-                  ["--two-stage", "--regression-penalty", "0.5", "--output-suffix", TRAINED_SUFFIX],
+                  ["--two-stage", "--regression-penalty", "0.5", "--output-suffix=" + TRAINED_SUFFIX],
                   "{model}-two-stage" + TRAINED_SUFFIX),
-    "gepa_full": ("scripts.gepa_full", ["--output-suffix", TRAINED_SUFFIX], "{model}-gepa" + TRAINED_SUFFIX),
+    "gepa_full": ("scripts.gepa_full", ["--output-suffix=" + TRAINED_SUFFIX], "{model}-gepa" + TRAINED_SUFFIX),
     "opro": ("scripts.opro_optimize",
-             ["--rounds", "5", "--candidates", "4", "--regression-penalty", "0.5", "--output-suffix", TRAINED_SUFFIX],
+             ["--rounds", "5", "--candidates", "4", "--regression-penalty", "0.5", "--output-suffix=" + TRAINED_SUFFIX],
              "opro/{model}" + TRAINED_SUFFIX),
-    "autoindex": ("scripts.autoindex_optimize", ["--output-suffix", "-autoindex" + TRAINED_SUFFIX],
+    "autoindex": ("scripts.autoindex_optimize", ["--output-suffix=-autoindex" + TRAINED_SUFFIX],
                   "{model}-autoindex" + TRAINED_SUFFIX),
 }
 
@@ -54,7 +55,7 @@ def commands(phase, model, methods, repeats, workers):
             out.append((f"train {method}", python + [module, "--model", model, "--categories", *ALL_CATEGORIES,
                                                       "--workers", str(workers), *extra]))
     out.append((f"evaluate {phase}", python + ["scripts.evaluate_prompts", "--model", model, "--phase", phase,
-                                               "--repeats", str(repeats), "--workers", str(workers)]))
+                                               "--repeats", str(repeats), "--workers", str(workers), "--traces"]))
     return out
 
 

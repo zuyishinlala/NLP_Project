@@ -7,7 +7,7 @@ from unittest.mock import patch
 import hashlib
 
 from scripts.evaluate_prompts import _hash, evaluate, sign_test
-from scripts.gepa_optimize import BFCLSystemPromptAdapter
+from scripts.gepa_optimize import BFCLSystemPromptAdapter, usage
 
 
 def _examples(n=2):
@@ -73,6 +73,50 @@ class EvaluatePromptsTests(unittest.TestCase):
         self.assertEqual(summary["autoindex"]["test_accuracy"]["irrelevance"]["mean"], 1.0)
         self.assertEqual(summary["autoindex"]["test_accuracy"]["irrelevance"]["vs_none"],
                          {"wins": 2, "losses": 0, "p_value": 0.5})
+
+    def test_usage_is_saved_and_averaged_skipping_older_rows(self):
+        # Single-turn metadata holds numbers; multi-turn holds per-turn, per-step lists.
+        self.assertEqual(usage({"input_token_count": 10, "output_token_count": 2, "latency": 1.5}),
+                         {"input_tokens": 10, "output_tokens": 2, "latency": 1.5, "model_calls": 1})
+        self.assertEqual(usage({"input_token_count": [[10, 20], [30]], "output_token_count": [[1, None], [3]],
+                                "latency": [[1.0, 2.0], [3.0]]}),
+                         {"input_tokens": 60, "output_tokens": 4, "latency": 6.0, "model_calls": 3})
+
+        def run_one(example, system_prompt):
+            n = 100 if example["entry"]["id"].endswith("0") else 300
+            return {"id": example["entry"]["id"], "category": example["category"], "score": 1.0, "record": {},
+                    "usage": {"input_tokens": n, "output_tokens": 5, "latency": 2.0, "model_calls": 1}}
+
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(adapter, "run_one", side_effect=run_one):
+            path = Path(tmp) / "rollouts.jsonl"
+            # A repeat-0 row saved before usage was recorded: its score counts, its (missing) usage does not.
+            path.write_text(json.dumps({"prompt_hash": _hash(""), "repeat": 0, "id": "irrelevance_0",
+                                        "category": "irrelevance", "score": 0.0}) + "\n")
+            summary = evaluate(adapter, {"none": ("", None)}, _examples(), 1, path, 1)
+            self.assertIn('"latency": 2.0', path.read_text())
+        irr = summary["none"]["test_accuracy"]["irrelevance"]
+        self.assertEqual(irr["mean"], 0.5)
+        self.assertEqual(irr["usage_rollouts"], 1)
+        self.assertEqual(irr["usage_per_example"]["input_tokens"], 300)
+        self.assertEqual(summary["none"]["test_accuracy"]["multi_turn_base"]["usage_per_example"]["input_tokens"], 200)
+
+    def test_traces_go_to_a_side_file(self):
+        def run_one(example, system_prompt):
+            return {"id": example["entry"]["id"], "category": example["category"], "score": 0.0,
+                    "error_type": "multi_turn:force_terminated", "record": {"Feedback": "Wrong."}}
+
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(adapter, "run_one", side_effect=run_one):
+            main, traces = Path(tmp) / "m" / "rollouts.jsonl", Path(tmp) / "m-traces" / "rollouts.jsonl"
+            main.parent.mkdir()
+            evaluate(adapter, {"none": ("", None)}, _examples(1), 1, main, 1, traces)
+            main_rows = [json.loads(l) for l in main.read_text().splitlines()]
+            trace_rows = [json.loads(l) for l in traces.read_text().splitlines()]
+        self.assertEqual(len(main_rows), 2)
+        self.assertTrue(all("record" not in r for r in main_rows))
+        self.assertEqual([r["error_type"] for r in trace_rows], ["multi_turn:force_terminated"] * 2)
+        self.assertEqual({r["id"] for r in trace_rows}, {r["id"] for r in main_rows})
 
     def test_sign_test(self):
         self.assertEqual(sign_test([1, 1, 1, 0], [1, 1, 1, 0]), {"wins": 0, "losses": 0, "p_value": 1.0})

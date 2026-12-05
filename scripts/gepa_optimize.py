@@ -14,6 +14,7 @@ import copy
 import json
 import random
 import sys
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -111,6 +112,19 @@ def load_examples(categories=CATEGORIES):
 
 def _clip(value):
     return (value if isinstance(value, str) else json.dumps(value, default=str))[:MAX_TRACE_CHARS]
+
+
+def _leaves(value):
+    """BFCL reports tokens and latency as a number (single turn) or nested per-turn, per-step lists."""
+    return [x for v in value for x in _leaves(v)] if isinstance(value, list) else [value or 0]
+
+
+def usage(metadata):
+    """Server-reported tokens, latency (seconds) and model calls for one rollout."""
+    calls = _leaves(metadata.get("latency", []))
+    return {"input_tokens": sum(_leaves(metadata.get("input_token_count", []))),
+            "output_tokens": sum(_leaves(metadata.get("output_token_count", []))),
+            "latency": sum(calls), "model_calls": len(calls)}
 
 
 def _summarize_inference_log(outputs):
@@ -228,6 +242,7 @@ class BFCLSystemPromptAdapter:
                     category,
                 )
         finally:
+            handler.client.close()  # each rollout builds its own client; free its sockets now, not at garbage collection
             for key in list(vars(multi_turn_utils)):
                 if run_name in key:
                     vars(multi_turn_utils).pop(key, None)
@@ -255,21 +270,29 @@ class BFCLSystemPromptAdapter:
             "id": entry["id"],
             "category": category,
             "score": float(valid),
+            "error_type": check.get("error_type"),  # BFCL's checker label; None when correct
             "record": {
                 "Inputs": _clip(inputs),
                 "Generated Outputs": _clip(outputs),
                 "Feedback": feedback,
             },
+            "usage": usage(metadata),
         }
 
+    def run_one_reconnecting(self, example, system_prompt, waits=(30, 60, 120, 240), **kwargs):
+        """Reruns a rollout from scratch after a lost connection; the SDK's own retries give up within seconds."""
+        for wait in waits:
+            try:
+                return self.run_one(example, system_prompt, **kwargs)
+            except openai.APIConnectionError as error:
+                print(f"  connection lost ({error.__cause__!r}); retrying this rollout in {wait}s", flush=True)
+                time.sleep(wait)
+        return self.run_one(example, system_prompt, **kwargs)  # still down after ~7 minutes: let the error stop the run
+
     def evaluate(self, examples, system_prompt, program=None):
-        call = (
-            (lambda example: self.run_one(example, system_prompt))
-            if program is None
-            else (lambda example: self.run_one(example, system_prompt, program=program))
-        )
+        kwargs = {} if program is None else {"program": program}
         with ThreadPoolExecutor(self.workers) as pool:
-            return list(pool.map(call, examples))
+            return list(pool.map(lambda example: self.run_one_reconnecting(example, system_prompt, **kwargs), examples))
 
 
 def category_accuracy(rollouts, categories=CATEGORIES):
@@ -513,7 +536,7 @@ def main():
     categories = tuple(args.categories)
     suffix = ("-two-stage" if args.two_stage else "") + args.output_suffix
     run_dir = PROJECT_ROOT / "output" / f"{args.model}{suffix}"
-    start_run_log(run_dir)
+    start_run_log(run_dir, append=True)  # a resumed run keeps the earlier log
 
     settings = load_settings()
     configure_bfcl_client(settings)  # must run before bfcl_eval is imported
@@ -525,6 +548,13 @@ def main():
     train, val, test = load_examples(categories)
     print(f"Split sizes: train={len(train)} val={len(val)} test={len(test)}")
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
+    # The seeded search makes the same choices from replayed results, so a rerun continues where it stopped.
+    from scripts.autoindex_optimize import Checkpoint  # here, not at the top: autoindex_optimize imports this module
+    checkpoint = Checkpoint(run_dir / "checkpoint.jsonl")
+    print(f"Checkpoint: {len(checkpoint.rollouts)} rollouts and "
+          f"{sum(map(len, checkpoint.replies.values()))} reflection replies already saved", flush=True)
+    adapter.run_one = checkpoint.wrap_run_one(adapter.run_one)
+    reflection_lm = checkpoint.wrap_lm(reflection_lm)
 
     best, baseline_val, history = optimize(
         adapter, reflection_lm, train, val,

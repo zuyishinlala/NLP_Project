@@ -40,8 +40,9 @@ category. If a category contains fewer examples, the runner uses all available
 examples; it never indexes beyond the category's data. Omit `--samples` to run
 all examples in each selected category. Repeating the same partial run reuses
 already generated responses; add `--overwrite` to generate them again.
-ARC HTTP 403 errors stop generation and are raised instead of being recorded as
-model results; other inference failures retain BFCL's per-example handling.
+ARC HTTP 403 errors (not on the VT VPN) and dropped connections stop generation
+and are raised instead of being recorded as wrong model results; rerun the same
+command to resume. Other inference failures retain BFCL's per-example handling.
 
 Run the default categories from the bundled BFCL v4 dataset files under
 `data/` (all available categories unless you narrow them with `--categories`):
@@ -106,8 +107,13 @@ The following BFCL v4 multi-turn scores are from
 | Rank | Model | Base | Missing function | Missing parameter | Long context |
 | ---: | --- | ---: | ---: | ---: | ---: |
 | 1 | ARC GLM-5.3 (FC) | 73.00% | 56.00% | 57.00% | 65.00% |
-| 2 | ARC gpt-oss-120b (FC) | 64.00% | 52.50% | 51.00% | 54.50% |
-| 3 | ARC DeepSeek-V4.1-Flash (FC) | 65.00% | 23.50% | 50.50% | 58.00% |
+| 2 | ARC DeepSeek-V4.1-Flash (FC) | 65.00% | 54.00%* | 50.50% | 58.00% |
+| 3 | ARC gpt-oss-120b (FC) | 64.00% | 52.50% | 51.00% | 54.50% |
+
+\* Rerun on 2026-12-03. The first run scored 23.50% because 103 of 200
+examples hit a dropped connection and were recorded as wrong; the rerun had no
+inference errors. Ranks are by the mean of the four columns (GLM-5.3 62.75%,
+DeepSeek-V4.1-Flash 56.88%, gpt-oss-120b 55.50%).
 
 ### Use a custom dataset
 
@@ -276,7 +282,7 @@ onto the same 40/20/40 split and BFCL scoring:
 .venv/bin/python -m scripts.autoindex_optimize \
   --model GLM-5.3 \
   --seed-prompt-from output/GLM-5.3-gepa/report.json \
-  --output-suffix -autoindex-on-gepa
+  --output-suffix=-autoindex-on-gepa
 ```
 
 3. **Joint full GEPA + representation program (`scripts/gepa_full.py --with-program`)**:
@@ -377,6 +383,53 @@ Full GEPA validation accuracy, which chose the best prompt:
 - At equal cost, neither search method is clearly better: the differences are
   within a few test examples and each method was run with one seed.
 
+#### gpt-oss-120b with DeepSeek-V4.1-Flash as the reflection model
+
+To test whether gpt-oss-120b failed because it writes weak prompts as the
+reflection model, it was optimized again with DeepSeek-V4.1-Flash rewriting the
+prompt (1328 rollouts, 8 full validation runs). Results are in
+[output/gpt-oss-120b-gepa-reflect-DeepSeek/](./output/gpt-oss-120b-gepa-reflect-DeepSeek/).
+
+```bash
+.venv/bin/python -m scripts.gepa_full --model gpt-oss-120b --reflection-model DeepSeek-V4.1-Flash
+```
+
+| Reflection model | Split | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | --- | ---: | ---: |
+| gpt-oss-120b | Test | 70.00% → 68.75% | 89.58% → 92.71% |
+| DeepSeek-V4.1-Flash | Test | 70.00% → 76.25% | 88.54% → 93.75% |
+| gpt-oss-120b | Validation | 47.50% → 70.00% | 91.67% → 95.83% |
+| DeepSeek-V4.1-Flash | Validation | 52.50% → 62.50% | 93.75% → 97.92% |
+
+- With DeepSeek writing the prompt, gpt-oss-120b improved on both test
+  categories (+5 and +5 correct examples, against −1 and +3), and the
+  validation and test gains agree instead of the earlier overfitting.
+- Re-running the test split with the same prompt moved multi-turn accuracy by
+  3–5 examples, so the test split was evaluated a second time to check this gain.
+
+Second, independent test evaluation of the same two prompts on gpt-oss-120b
+(results in [output/prompt_transfer.json](./output/prompt_transfer.json)):
+
+```bash
+.venv/bin/python -m scripts.prompt_transfer --models gpt-oss-120b --prompts "no prompt" gpt-oss-120b-by-DeepSeek
+```
+
+| Test run | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | ---: | ---: |
+| First (end of the GEPA run) | 70.00% → 76.25% (+5) | 88.54% → 93.75% (+5) |
+| Second | 71.25% → 76.25% (+4) | 90.62% → 93.75% (+3) |
+
+- The gain reproduced on both categories (+7 examples, against +10 the first
+  time). The optimized prompt scored exactly the same both times; only the
+  no-prompt baseline moved.
+- This shows the gain is not luck of one test evaluation. It does not show that
+  a new GEPA search would find an equally good prompt, which needs runs with
+  other seeds. The gain is a few examples per category, so it is a small,
+  consistent improvement, not a large one.
+- Three later repeats of the same prompt on the same split did not reproduce the
+  multi-turn gain (65.00–70.00%, see
+  [Repeated test evaluation](#repeated-test-evaluation-evaluate_promptspy)).
+
 ### Two-stage Diagnose → Synthesize results (`gepa_optimize.py --two-stage`)
 
 Each model ran 5 rounds, 3 candidates, replay size 8, regression penalty 0.5,
@@ -429,6 +482,10 @@ Held-out test accuracy (same 80 `multi_turn_base` and 96 `irrelevance` examples)
 | --- | --- | --- | ---: | ---: | ---: |
 | Standalone | ARC DeepSeek-V4.1-Flash | [DeepSeek](./output/DeepSeek-V4.1-Flash-autoindex/program.py) | 11,188 → 13,422 | 70.00% → 65.00% | 77.08% → 88.54% |
 | Standalone | ARC gpt-oss-120b | [gpt-oss-120b](./output/gpt-oss-120b-autoindex/program.py) | 11,188 → 11,182 | 65.00% → 67.50% | 90.62% → 89.58% |
+| Standalone | ARC GLM-5.3 | [GLM-5.3](./output/GLM-5.3-autoindex/program.py) | 11,188 → 13,442 | 75.00% → 76.25% | 77.08% → **92.71%** |
+| Layered (on full GEPA prompt) | ARC GLM-5.3 | [GLM-5.3](./output/GLM-5.3-autoindex-on-gepa/program.py) | 11,188 → 16,955 | 87.50% → 85.00% | 87.50% → 92.71% |
+| Layered (on full GEPA prompt) | ARC DeepSeek-V4.1-Flash | [DeepSeek](./output/DeepSeek-V4.1-Flash-autoindex-on-gepa/program.py) | 11,188 → 14,044 | 80.00% → 78.75% | 94.79% → 95.83% |
+| Layered (on full GEPA prompt) | ARC gpt-oss-120b | [none promoted](./output/gpt-oss-120b-autoindex-on-gepa/report.json) | 11,188 → 11,188 | 76.25% → 76.25% | 93.75% → 93.75% |
 | Layered (on two-stage prompt) | ARC DeepSeek-V4.1-Flash | [none promoted](./output/DeepSeek-V4.1-Flash-autoindex-layered/report.json) | 11,188 → 11,188 | 83.75% → 83.75% | 93.75% → 93.75% |
 | Cross-model transfer | ARC GLM-5.3 | [DeepSeek](./output/GLM-5.3-autoindex-transfer/report.json) | 11,188 → 13,422 | **72.50% → 81.25%** | **76.04% → 86.46%** |
 | Cross-model transfer | ARC gpt-oss-120b | [DeepSeek](./output/gpt-oss-120b-autoindex-transfer/report.json) | 11,188 → 13,422 | 68.75% → 66.25% | **90.62% → 93.75%** |
@@ -445,13 +502,35 @@ Held-out test accuracy (same 80 `multi_turn_base` and 96 `irrelevance` examples)
   **gpt-oss-120b**, it reached **93.75%** irrelevance (its highest irrelevance
   score across all methods).
 - **Standalone vs. layered:** On `gpt-oss-120b`, standalone AutoIndex was the
-  only method to improve held-out multi-turn accuracy (`65.00% → 67.50%`),
+  only method optimized with gpt-oss itself as the reflection model to improve
+  held-out multi-turn accuracy (`65.00% → 67.50%`); full GEPA with DeepSeek as
+  the reflection model improved it more (+5 and +4 examples over two test runs, see
+  [above](#gpt-oss-120b-with-deepseek-v41-flash-as-the-reflection-model)),
   learning a minimal whitespace-compacting + key-sorting + `{"tool", "result"}`
   envelope transform ([program.py](./output/gpt-oss-120b-autoindex/program.py)).
   Layering on top of DeepSeek's already-strong two-stage prompt (`83.75% /
   93.75%`) yielded no further promotion, suggesting input-representation programs
   and system prompts overlap substantially on `multi_turn_base` + `irrelevance`
   while representation programs transfer much better across models.
+- **Layered on full GEPA prompts:** with each model's full GEPA prompt fixed
+  ("base" in those rows is that prompt with no program), the program search
+  raised irrelevance a little and lowered multi-turn a little on GLM-5.3 and
+  DeepSeek, and kept no program for gpt-oss-120b.
+- These are single test runs. The [repeated test runs](#repeated-test-evaluation-evaluate_promptspy)
+  below supersede them: there, no gpt-oss-120b method improves multi-turn
+  significantly, and the GLM-5.3 transfer gain on multi-turn does not reproduce.
+
+#### Joint full GEPA + program results (`gepa_full.py --with-program`)
+
+Default budget (1300 rollouts), each model as its own reflection model. Prompts
+and programs are in `output/<model>-gepa-autoindex/` (logs and `gepa_state/`
+are not committed).
+
+| Model | Program kept | Prompt chars | Multi-turn base (no prompt → optimized) | Irrelevance (no prompt → optimized) |
+| --- | --- | ---: | ---: | ---: |
+| ARC GLM-5.3 | identity (prompt only) | 4,853 | 75.00% → 83.75% | 73.96% → 87.50% |
+| ARC DeepSeek-V4.1-Flash | [custom](./output/DeepSeek-V4.1-Flash-gepa-autoindex/program.py) | 3,683 | 61.25% → 76.25% | 79.17% → 95.83% |
+| ARC gpt-oss-120b | [custom](./output/gpt-oss-120b-gepa-autoindex/program.py) | 6,896 | 67.50% → 73.75% | 91.67% → 90.62% |
 
 ## Optimize a system prompt with OPRO
 
@@ -545,6 +624,209 @@ Optimized test accuracy, GEPA-inspired vs. OPRO:
   differences of a few examples between the methods are within run-to-run
   noise. As with GEPA, report these scores separately from the
 official leaderboard numbers.
+
+## Repeated test evaluation (`evaluate_prompts.py`)
+
+Rollouts vary between runs even at temperature 0.001, so one test run cannot
+separate methods that differ by a few examples. `scripts/evaluate_prompts.py`
+reruns the same held-out test split (80 `multi_turn_base`, 96 `irrelevance`)
+for every saved method, without rerunning any optimization:
+
+```bash
+.venv/bin/python -m scripts.evaluate_prompts --model GLM-5.3 --repeats 3 --workers 3
+# Only some methods (plus "none", which the sign tests need):
+.venv/bin/python -m scripts.evaluate_prompts --model GLM-5.3 --methods gepa_full opro
+```
+
+Each finished rollout is appended to `output/eval/<model>/rollouts.jsonl`, so
+rerunning the command after a dropped connection redoes only the rollouts in
+flight. Methods with the same prompt and program share rollouts. The report is
+`output/eval/<model>/report.json`.
+
+Methods (each a system prompt plus an optional representation program):
+
+| Method | Source |
+| --- | --- |
+| `none` | No system prompt |
+| `bfcl` | BFCL's own hand-written prompt (classic style, minus its call-format parts) |
+| `gepa_inspired` | `output/<model>/` |
+| `gepa_full` | `output/<model>-gepa/` |
+| `opro` | `output/opro/<model>/` |
+| `two_stage` | `output/<model>-two-stage/` |
+| `autoindex` | `output/<model>-autoindex/`: program only |
+| `autoindex_transfer` | `output/<model>-autoindex-transfer/`: another model's program |
+| `autoindex_on_two_stage` | `output/<model>-autoindex-layered/`: two-stage prompt + program |
+| `autoindex_on_gepa` | `output/<model>-autoindex-on-gepa/`: full GEPA prompt + program |
+| `gepa_autoindex` | `output/<model>-gepa-autoindex/`: joint prompt + program search |
+| `gepa_full_reflect_deepseek` | `output/<model>-gepa-reflect-DeepSeek/` (gpt-oss-120b only) |
+
+A method whose search kept the identity program is scored as its prompt alone,
+so it is listed under "prompt". Each cell is mean ± sample standard deviation
+of test accuracy over 3 repeats, then a paired two-sided sign test against
+`none` over examples, each scored by its mean across repeats: examples better
+(+) and worse (−) than `none`, and p. **Bold**: p < 0.05.
+
+**ARC GLM-5.3 (FC)**
+
+| Method | Group | Multi-turn base | Irrelevance |
+| --- | --- | ---: | ---: |
+| none | prompt | 79.58% ± 1.44 | 76.04% ± 2.08 |
+| bfcl | prompt | 75.42% ± 1.91 (3+/10−, p=0.092) | 76.39% ± 1.20 (6+/6−, p=1.000) |
+| gepa_inspired | prompt | 78.75% ± 2.17 (9+/10−, p=1.000) | **90.28% ± 0.60 (17+/0−, p<0.001)** |
+| gepa_full | prompt | 84.17% ± 1.91 (12+/7−, p=0.359) | **84.03% ± 1.20 (12+/3−, p=0.035)** |
+| opro | prompt | 75.83% ± 1.91 (7+/11−, p=0.481) | **91.32% ± 0.60 (17+/0−, p<0.001)** |
+| two_stage | prompt | **72.92% ± 1.44 (3+/15−, p=0.008)** | **90.62% ± 1.04 (17+/0−, p<0.001)** |
+| gepa_autoindex | prompt | 85.42% ± 1.44 (13+/5−, p=0.096) | **86.81% ± 0.60 (14+/0−, p<0.001)** |
+| autoindex | program | 80.83% ± 1.44 (8+/4−, p=0.388) | **93.06% ± 0.60 (19+/0−, p<0.001)** |
+| autoindex_transfer | program | 79.17% ± 0.72 (7+/8−, p=1.000) | **85.07% ± 1.20 (11+/0−, p<0.001)** |
+| autoindex_on_gepa | program | 85.42% ± 0.72 (12+/4−, p=0.077) | **92.01% ± 0.60 (18+/0−, p<0.001)** |
+
+**ARC DeepSeek-V4.1-Flash (FC)**
+
+| Method | Group | Multi-turn base | Irrelevance |
+| --- | --- | ---: | ---: |
+| none | prompt | 67.08% ± 2.60 | 77.78% ± 1.20 |
+| bfcl | prompt | 67.50% ± 5.73 (12+/13−, p=1.000) | **88.54% ± 2.08 (18+/1−, p<0.001)** |
+| gepa_inspired | prompt | **80.83% ± 1.91 (22+/3−, p<0.001)** | **92.01% ± 0.60 (21+/0−, p<0.001)** |
+| gepa_full | prompt | **80.42% ± 1.44 (25+/6−, p<0.001)** | **94.79% ± 1.04 (22+/0−, p<0.001)** |
+| opro | prompt | **76.67% ± 1.91 (23+/10−, p=0.035)** | **94.10% ± 0.60 (21+/0−, p<0.001)** |
+| two_stage, autoindex_on_two_stage | prompt | **84.17% ± 1.91 (27+/6−, p<0.001)** | **93.40% ± 0.60 (21+/0−, p<0.001)** |
+| gepa_autoindex | program | **78.75% ± 2.17 (24+/5−, p<0.001)** | **95.14% ± 0.60 (22+/0−, p<0.001)** |
+| autoindex | program | 69.58% ± 1.44 (16+/11−, p=0.442) | **87.50% ± 1.04 (15+/2−, p=0.002)** |
+| autoindex_transfer | program | 64.58% ± 0.72 (8+/13−, p=0.383) | 79.51% ± 1.20 (7+/4−, p=0.549) |
+| autoindex_on_gepa | program | **80.00% ± 1.25 (24+/10−, p=0.024)** | **95.83% ± 0.00 (22+/0−, p<0.001)** |
+
+**ARC gpt-oss-120b (FC)**
+
+| Method | Group | Multi-turn base | Irrelevance |
+| --- | --- | ---: | ---: |
+| none, gepa_inspired, opro | prompt | 67.08% ± 1.91 | 88.54% ± 1.04 |
+| bfcl | prompt | 67.08% ± 2.60 (15+/15−, p=1.000) | 92.71% ± 1.04 (7+/2−, p=0.180) |
+| gepa_full, autoindex_on_gepa | prompt | 68.33% ± 4.73 (15+/13−, p=0.851) | **93.75% ± 1.04 (9+/0−, p=0.004)** |
+| gepa_full_reflect_deepseek | prompt | 67.50% ± 2.50 (18+/12−, p=0.362) | 92.71% ± 0.00 (7+/1−, p=0.070) |
+| two_stage | prompt | 68.75% ± 2.50 (14+/11−, p=0.690) | 84.72% ± 0.60 (3+/6−, p=0.508) |
+| gepa_autoindex | program | 72.08% ± 1.91 (19+/10−, p=0.136) | **92.71% ± 1.04 (8+/1−, p=0.039)** |
+| autoindex | program | 68.75% ± 1.25 (10+/8−, p=0.815) | 90.62% ± 0.00 (5+/1−, p=0.219) |
+| autoindex_transfer | program | 66.67% ± 4.73 (9+/7−, p=0.804) | **94.44% ± 0.60 (8+/0−, p=0.008)** |
+
+Rows that share a line had identical prompts and programs (gpt-oss-120b's
+GEPA-inspired and OPRO searches kept the empty prompt).
+
+`gepa_full_reflect_deepseek` (gpt-oss-120b with DeepSeek writing the prompt)
+scored 76.25% multi-turn in both earlier test runs
+([above](#gpt-oss-120b-with-deepseek-v41-flash-as-the-reflection-model)), but
+65.00%, 67.50% and 70.00% in these three repeats, with the same prompt and test
+split. Over all five runs its multi-turn gain over `none` is not established;
+its irrelevance gain (92.71%) is consistent but not significant here (p=0.070).
+
+- **Irrelevance gains are real.** Almost every optimized method beats `none`
+  significantly, with at most a few examples getting worse. The largest means
+  are DeepSeek `autoindex_on_gepa` (95.83%), gpt-oss-120b `autoindex_transfer`
+  (94.44%) and GLM-5.3 `autoindex` (93.06%).
+- **Multi-turn gains depend on the model.** DeepSeek-V4.1-Flash gains
+  significantly with every reflection-based prompt (+10 to +17 points), most
+  with two-stage. On GLM-5.3 the best methods (`gepa_autoindex`,
+  `autoindex_on_gepa`, `gepa_full`, 84–85%) are not significant, and two-stage
+  significantly hurts. On gpt-oss-120b nothing is significant; the joint search
+  is closest (72.08%, p=0.136).
+- **Adding a program to a full GEPA prompt** helps GLM-5.3 on irrelevance
+  (84.03% → 92.01%), roughly ties on DeepSeek, and found no program for
+  gpt-oss-120b. Programs alone and transferred programs mostly help irrelevance only.
+- The sign tests compare each method with `none`, not with each other; a claim
+  that one optimizer beats another needs a direct paired test. Each optimizer
+  was also run with one seed.
+
+### Error analysis (`error_analysis.py`)
+
+The repeated runs keep only scores. To see why rollouts fail, add `--traces` to a run that adds a repeat:
+the scores still go to `output/eval/<model>/`, and each new rollout is also saved with its trace and BFCL
+error type to `output/eval/<model>-traces/rollouts.jsonl`. For example, a 5th repeat of two methods on
+multi-turn only:
+
+```bash
+.venv/bin/python -m scripts.evaluate_prompts --model DeepSeek-V4.1-Flash --traces --repeats 5 \
+    --categories multi_turn_base --methods two_stage gepa_full
+.venv/bin/python -m scripts.error_analysis --model DeepSeek-V4.1-Flash
+```
+
+`error_analysis.py` makes no model calls. It writes `output/error_analysis/<model>/`: `summary.md` (noise
+floor, which examples each method helps and how much those sets overlap, irrelevance requests no method
+reliably declines, and BFCL error types per method from the traces run), `labels.csv` plus `to_label.md`
+for hand-labeling failed multi-turn traces (rerunning tabulates the labels and never overwrites them), and
+`diagnoses.md` (the two-stage and AutoIndex optimizers' own failure diagnoses).
+
+A run limited by `--methods` or `--categories` rewrites `report.json` with only those; rerun the full
+command afterwards (it finds every rollout saved and runs nothing) to restore the full report.
+
+### Cost (`cost_report.py`)
+
+Since the 4th repeat, every rollout also saves the server-reported input and output tokens, latency and
+number of model calls. `cost_report.py` makes no model calls; it puts each method's search cost (rollouts
+spent before the final test run, from its saved report) next to its accuracy and tokens per test example:
+
+```bash
+.venv/bin/python -m scripts.cost_report   # writes output/cost/report.json and report.md
+```
+
+Search rollouts for a layered method add the rollouts that found its fixed prompt. Tokens are averaged over
+the rollouts that measured them (the 4th repeat; for GLM's `none`, `two_stage` and `gepa_full` on multi-turn
+also a 5th, traced repeat). Accuracy is the 4-repeat mean. Latency is in `report.json` but is wall-clock
+under 3 parallel workers on a shared server, so it is not compared here.
+
+- A multi-turn example takes about 11 to 13 model calls whatever the method, so a long system prompt is paid
+  on every call: `gepa_full` adds about 40 to 50% input tokens over no prompt, `autoindex_on_gepa` up to
+  96% (GLM), while `two_stage` adds 7 to 12%. On GLM, `gepa_autoindex` matches the best multi-turn accuracy
+  (85.0%) for 10% more tokens; on DeepSeek, `two_stage` is both the most accurate and among the cheapest.
+- On irrelevance, prompts shorten answers: gpt-oss drops from 777 output tokens with no prompt to 190 to 370
+  with the BFCL, GEPA and two-stage prompts, i.e. it declines without long reasoning.
+- Searches cost 230 to 1,400 rollouts each; AutoIndex searches are the cheapest (232 to 528).
+
+#### GLM-5.3
+
+| Method | Search rollouts | Prompt chars | multi_turn_base acc % | multi_turn_base in / out tokens | irrelevance acc % | irrelevance in / out tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| none | 0 | 0 | 78.4 | 55,074 / 2,251 | 76.6 | 270 / 449 |
+| bfcl | 0 | 689 | 76.6 | 57,253 / 2,213 | 76.3 | 411 / 421 |
+| gepa_inspired | 1360 | 3,422 | 80.0 | 57,083 / 2,216 | 90.4 | 955 / 458 |
+| gepa_full | 1384 | 12,815 | 83.8 | 83,827 / 2,628 | 84.4 | 2,873 / 582 |
+| opro | 1024 | 3,997 | 75.6 | 61,136 / 2,839 | 91.9 | 1,053 / 677 |
+| two_stage | 800 | 2,593 | 73.1 | 58,935 / 2,807 | 90.9 | 776 / 635 |
+| autoindex | 272 | 0 | 79.7 | 65,835 / 2,345 | 93.2 | 354 / 516 |
+| autoindex_transfer | 0 | 0 | 79.4 | 63,863 / 2,338 | 85.4 | 307 / 572 |
+| autoindex_on_gepa | 512 (+1384 prompt) | 12,815 | 85.0 | 107,873 / 2,533 | 91.9 | 2,951 / 502 |
+| gepa_autoindex | 1372 | 4,853 | 85.0 | 60,633 / 2,381 | 87.0 | 1,231 / 502 |
+
+#### DeepSeek-V4.1-Flash
+
+| Method | Search rollouts | Prompt chars | multi_turn_base acc % | multi_turn_base in / out tokens | irrelevance acc % | irrelevance in / out tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| none | 0 | 0 | 65.9 | 62,072 / 1,778 | 77.9 | 405 / 476 |
+| bfcl | 0 | 689 | 68.4 | 61,802 / 1,582 | 88.5 | 546 / 250 |
+| gepa_inspired | 888 | 4,101 | 81.2 | 79,778 / 1,863 | 92.4 | 1,203 / 297 |
+| gepa_full | 1312 | 8,599 | 80.0 | 87,252 / 1,926 | 94.3 | 2,116 / 307 |
+| opro | 1024 | 2,839 | 75.9 | 63,648 / 1,493 | 94.0 | 933 / 280 |
+| two_stage | 792 | 3,728 | 83.8 | 66,470 / 1,596 | 93.5 | 1,115 / 384 |
+| autoindex | 528 | 0 | 68.4 | 69,854 / 1,814 | 87.0 | 442 / 358 |
+| autoindex_transfer | 0 | 0 | 65.6 | 63,549 / 1,757 | 80.2 | 405 / 414 |
+| autoindex_on_two_stage | 632 (+792 prompt) | 3,728 | 83.8 | 66,470 / 1,596 | 93.5 | 1,115 / 384 |
+| autoindex_on_gepa | 408 (+1312 prompt) | 8,599 | 79.4 | 101,974 / 1,940 | 95.8 | 2,177 / 264 |
+| gepa_autoindex | 1320 | 3,683 | 78.4 | 104,541 / 1,674 | 95.1 | 1,244 / 274 |
+
+#### gpt-oss-120b
+
+| Method | Search rollouts | Prompt chars | multi_turn_base acc % | multi_turn_base in / out tokens | irrelevance acc % | irrelevance in / out tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| none | 0 | 0 | 68.4 | 36,123 / 886 | 89.1 | 201 / 777 |
+| bfcl | 0 | 689 | 65.9 | 38,139 / 920 | 92.7 | 343 / 188 |
+| gepa_inspired | 760 | 0 | 68.4 | 36,123 / 886 | 89.1 | 201 / 777 |
+| gepa_full | 1408 | 6,609 | 67.8 | 53,633 / 1,186 | 93.8 | 1,647 / 270 |
+| gepa_full_reflect_deepseek | 1328 | 9,097 | 69.7 | 58,187 / 998 | 93.0 | 1,988 / 283 |
+| opro | 1024 | 0 | 68.4 | 36,123 / 886 | 89.1 | 201 / 777 |
+| two_stage | 936 | 1,989 | 69.4 | 40,383 / 1,020 | 84.6 | 593 / 365 |
+| autoindex | 392 | 0 | 69.7 | 38,188 / 925 | 90.4 | 202 / 775 |
+| autoindex_transfer | 0 | 0 | 67.5 | 46,195 / 939 | 94.0 | 239 / 815 |
+| autoindex_on_gepa | 232 (+1408 prompt) | 6,609 | 67.8 | 53,633 / 1,186 | 93.8 | 1,647 / 270 |
+| gepa_autoindex | 1301 | 6,896 | 71.6 | 54,619 / 1,035 | 92.7 | 1,779 / 318 |
 
 ## Test a direct ARC chat request
 
