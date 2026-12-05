@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import statistics
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -130,8 +131,10 @@ def summarize(rows, methods, repeats):
     return summary
 
 
-def evaluate(adapter, methods, test, repeats, rollouts_path, workers):
-    """Runs every (method, repeat, example) not yet in rollouts_path, appending each result as it finishes."""
+def evaluate(adapter, methods, test, repeats, rollouts_path, workers, traces_path=None):
+    """Runs every (method, repeat, example) not yet in rollouts_path, appending each result as it finishes.
+    With traces_path, each new rollout is also appended there with BFCL's error_type and its trace
+    (inputs, model calls, checker feedback), so the main file stays small."""
     rows = []
     if rollouts_path.exists():
         for line in rollouts_path.read_text(encoding="utf-8").splitlines():
@@ -147,7 +150,10 @@ def evaluate(adapter, methods, test, repeats, rollouts_path, workers):
             if (_hash(*pair), repeat, example["entry"]["id"]) not in done]
     print(f"{len(done)} rollouts already saved, {len(jobs)} to run", flush=True)
 
-    with open(rollouts_path, "a", encoding="utf-8") as out:
+    if traces_path:
+        traces_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(rollouts_path, "a", encoding="utf-8") as out, \
+            open(traces_path or os.devnull, "a", encoding="utf-8") as trace_out:
         def one(job):
             (text, code), repeat, example = job
             # Errors propagate: a failed call must not count as a text answer.
@@ -157,6 +163,10 @@ def evaluate(adapter, methods, test, repeats, rollouts_path, workers):
                    "category": rollout["category"], "score": rollout["score"], **rollout.get("usage", {})}
             out.write(json.dumps(row) + "\n")
             out.flush()
+            if traces_path:
+                trace_out.write(json.dumps({**row, "error_type": rollout.get("error_type"),
+                                            "record": rollout["record"]}) + "\n")
+                trace_out.flush()
             return row
 
         with ThreadPoolExecutor(workers) as pool:
@@ -174,6 +184,10 @@ def main():
     parser.add_argument("--workers", type=int, default=5, choices=range(1, 11))
     parser.add_argument("--methods", nargs="+",
                         help="Only run these methods (names as in load_methods); omit for all saved methods.")
+    parser.add_argument("--categories", nargs="+", choices=CATEGORIES, default=list(CATEGORIES))
+    parser.add_argument("--traces", action="store_true",
+                        help="Also save the trace and BFCL error type of each rollout this run adds, in "
+                             "output/eval/<model>-traces/rollouts.jsonl (for scripts/error_analysis.py).")
     args = parser.parse_args()
 
     run_dir = PROJECT_ROOT / "output" / "eval" / args.model
@@ -183,13 +197,15 @@ def main():
 
     configure_bfcl_client(load_settings())  # must run before bfcl_eval is imported
     _, _, test = load_examples()
+    test = [e for e in test if e["category"] in args.categories]
     methods = load_methods(args.model)
     if args.methods:
         for name in set(args.methods) - set(methods):
             print(f"Method {name!r} has no saved report for {args.model} (or is misspelled); skipping it.", flush=True)
         methods = {k: v for k, v in methods.items() if k == "none" or k in args.methods}  # "none" for the sign tests
     adapter = BFCLSystemPromptAdapter(args.model, args.workers)
-    summary = evaluate(adapter, methods, test, args.repeats, run_dir / "rollouts.jsonl", args.workers)
+    traces_path = run_dir.with_name(f"{args.model}-traces") / "rollouts.jsonl" if args.traces else None
+    summary = evaluate(adapter, methods, test, args.repeats, run_dir / "rollouts.jsonl", args.workers, traces_path)
 
     report = {"model": args.model, "repeats": args.repeats, "test_size": len(test), "methods": summary}
     (run_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

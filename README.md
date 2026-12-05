@@ -736,6 +736,25 @@ its irrelevance gain (92.71%) is consistent but not significant here (p=0.070).
   that one optimizer beats another needs a direct paired test. Each optimizer
   was also run with one seed.
 
+### Error analysis (`error_analysis.py`)
+
+The repeated runs keep only scores. To see why rollouts fail, add `--traces` to a run that adds a repeat:
+the scores still go to `output/eval/<model>/`, and each new rollout is also saved with its trace and BFCL
+error type to `output/eval/<model>-traces/rollouts.jsonl`. For example, a 5th repeat of two methods on
+multi-turn only:
+
+```bash
+.venv/bin/python -m scripts.evaluate_prompts --model DeepSeek-V4.1-Flash --traces --repeats 5 \
+    --categories multi_turn_base --methods two_stage gepa_full
+.venv/bin/python -m scripts.error_analysis --model DeepSeek-V4.1-Flash
+```
+
+`error_analysis.py` makes no model calls. It writes `output/error_analysis/<model>/`: `summary.md` (noise
+floor, which examples each method helps and how much those sets overlap, irrelevance requests no method
+reliably declines, and BFCL error types per method from the traces run), `labels.csv` plus `to_label.md`
+for hand-labeling failed multi-turn traces (rerunning tabulates the labels and never overwrites them), and
+`diagnoses.md` (the two-stage and AutoIndex optimizers' own failure diagnoses).
+
 ## Test a direct ARC chat request
 
 ARC accepts API requests only from the VT campus network or VPN; elsewhere

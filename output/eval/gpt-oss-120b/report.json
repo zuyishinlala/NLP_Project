@@ -1,6 +1,6 @@
 {
   "model": "gpt-oss-120b",
-  "repeats": 3,
+  "repeats": 4,
   "test_size": 176,
   "methods": {
     "none": {
@@ -9,22 +9,38 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6708333333333334,
-          "std": 0.019094065395649326,
+          "mean": 0.684375,
+          "std": 0.03124999999999998,
           "runs": [
             0.65,
             0.675,
-            0.6875
-          ]
+            0.6875,
+            0.725
+          ],
+          "usage_per_example": {
+            "input_tokens": 36122.85,
+            "output_tokens": 886.2125,
+            "latency": 8.482552236318588,
+            "model_calls": 11.1
+          },
+          "usage_rollouts": 80
         },
         "irrelevance": {
-          "mean": 0.8854166666666666,
-          "std": 0.010416666666666685,
+          "mean": 0.890625,
+          "std": 0.013447858840997985,
           "runs": [
             0.8958333333333334,
             0.8854166666666666,
-            0.875
-          ]
+            0.875,
+            0.90625
+          ],
+          "usage_per_example": {
+            "input_tokens": 201.4375,
+            "output_tokens": 776.59375,
+            "latency": 5.68873830139637,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96
         }
       }
     },
@@ -34,31 +50,47 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6708333333333334,
-          "std": 0.026020824993326627,
+          "mean": 0.659375,
+          "std": 0.03124999999999998,
           "runs": [
             0.6625,
             0.65,
-            0.7
+            0.7,
+            0.625
           ],
+          "usage_per_example": {
+            "input_tokens": 38138.7875,
+            "output_tokens": 919.725,
+            "latency": 8.61856310069561,
+            "model_calls": 11.15
+          },
+          "usage_rollouts": 80,
           "vs_none": {
-            "wins": 15,
-            "losses": 15,
-            "p_value": 1.0
+            "wins": 13,
+            "losses": 16,
+            "p_value": 0.711071103811264
           }
         },
         "irrelevance": {
           "mean": 0.9270833333333334,
-          "std": 0.010416666666666685,
+          "std": 0.008505172717997162,
           "runs": [
             0.9166666666666666,
             0.9375,
+            0.9270833333333334,
             0.9270833333333334
           ],
+          "usage_per_example": {
+            "input_tokens": 343.4375,
+            "output_tokens": 188.16666666666666,
+            "latency": 1.4598463426033657,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
-            "wins": 7,
+            "wins": 8,
             "losses": 2,
-            "p_value": 0.1796875
+            "p_value": 0.109375
           }
         }
       }
@@ -69,13 +101,21 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6708333333333334,
-          "std": 0.019094065395649326,
+          "mean": 0.684375,
+          "std": 0.03124999999999998,
           "runs": [
             0.65,
             0.675,
-            0.6875
+            0.6875,
+            0.725
           ],
+          "usage_per_example": {
+            "input_tokens": 36122.85,
+            "output_tokens": 886.2125,
+            "latency": 8.482552236318588,
+            "model_calls": 11.1
+          },
+          "usage_rollouts": 80,
           "vs_none": {
             "wins": 0,
             "losses": 0,
@@ -83,13 +123,21 @@
           }
         },
         "irrelevance": {
-          "mean": 0.8854166666666666,
-          "std": 0.010416666666666685,
+          "mean": 0.890625,
+          "std": 0.013447858840997985,
           "runs": [
             0.8958333333333334,
             0.8854166666666666,
-            0.875
+            0.875,
+            0.90625
           ],
+          "usage_per_example": {
+            "input_tokens": 201.4375,
+            "output_tokens": 776.59375,
+            "latency": 5.68873830139637,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 0,
             "losses": 0,
@@ -104,27 +152,43 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6833333333333332,
-          "std": 0.0473242362150023,
+          "mean": 0.678125,
+          "std": 0.04001952648395533,
           "runs": [
             0.7375,
             0.65,
+            0.6625,
             0.6625
           ],
+          "usage_per_example": {
+            "input_tokens": 53633.0875,
+            "output_tokens": 1186.2125,
+            "latency": 10.807665833830834,
+            "model_calls": 11.3375
+          },
+          "usage_rollouts": 80,
           "vs_none": {
             "wins": 15,
-            "losses": 13,
-            "p_value": 0.8505540192127228
+            "losses": 17,
+            "p_value": 0.860050065908581
           }
         },
         "irrelevance": {
           "mean": 0.9375,
-          "std": 0.01041666666666663,
+          "std": 0.008505172717997117,
           "runs": [
             0.9375,
             0.9479166666666666,
-            0.9270833333333334
+            0.9270833333333334,
+            0.9375
           ],
+          "usage_per_example": {
+            "input_tokens": 1647.4375,
+            "output_tokens": 269.6875,
+            "latency": 2.029644956191381,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 9,
             "losses": 0,
@@ -139,27 +203,43 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6749999999999999,
-          "std": 0.024999999999999967,
+          "mean": 0.696875,
+          "std": 0.04827762594273525,
           "runs": [
             0.65,
             0.675,
-            0.7
+            0.7,
+            0.7625
           ],
+          "usage_per_example": {
+            "input_tokens": 58186.75,
+            "output_tokens": 998.0375,
+            "latency": 9.562895557284355,
+            "model_calls": 11.4875
+          },
+          "usage_rollouts": 80,
           "vs_none": {
-            "wins": 18,
-            "losses": 12,
-            "p_value": 0.361594608053565
+            "wins": 19,
+            "losses": 13,
+            "p_value": 0.37708558747544885
           }
         },
         "irrelevance": {
-          "mean": 0.9270833333333334,
-          "std": 0.0,
+          "mean": 0.9296875,
+          "std": 0.005208333333333315,
           "runs": [
             0.9270833333333334,
             0.9270833333333334,
-            0.9270833333333334
+            0.9270833333333334,
+            0.9375
           ],
+          "usage_per_example": {
+            "input_tokens": 1988.4375,
+            "output_tokens": 282.6770833333333,
+            "latency": 2.44138852506876,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 7,
             "losses": 1,
@@ -174,13 +254,21 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6708333333333334,
-          "std": 0.019094065395649326,
+          "mean": 0.684375,
+          "std": 0.03124999999999998,
           "runs": [
             0.65,
             0.675,
-            0.6875
+            0.6875,
+            0.725
           ],
+          "usage_per_example": {
+            "input_tokens": 36122.85,
+            "output_tokens": 886.2125,
+            "latency": 8.482552236318588,
+            "model_calls": 11.1
+          },
+          "usage_rollouts": 80,
           "vs_none": {
             "wins": 0,
             "losses": 0,
@@ -188,13 +276,21 @@
           }
         },
         "irrelevance": {
-          "mean": 0.8854166666666666,
-          "std": 0.010416666666666685,
+          "mean": 0.890625,
+          "std": 0.013447858840997985,
           "runs": [
             0.8958333333333334,
             0.8854166666666666,
-            0.875
+            0.875,
+            0.90625
           ],
+          "usage_per_example": {
+            "input_tokens": 201.4375,
+            "output_tokens": 776.59375,
+            "latency": 5.68873830139637,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 0,
             "losses": 0,
@@ -209,27 +305,43 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6875,
-          "std": 0.025000000000000022,
+          "mean": 0.69375,
+          "std": 0.023935677693908475,
           "runs": [
             0.6875,
             0.6625,
+            0.7125,
             0.7125
           ],
+          "usage_per_example": {
+            "input_tokens": 40382.5625,
+            "output_tokens": 1019.9375,
+            "latency": 10.440945959091186,
+            "model_calls": 11.0625
+          },
+          "usage_rollouts": 80,
           "vs_none": {
             "wins": 14,
-            "losses": 11,
-            "p_value": 0.6900379657745361
+            "losses": 13,
+            "p_value": 1.0
           }
         },
         "irrelevance": {
-          "mean": 0.8472222222222222,
-          "std": 0.00601406530405858,
+          "mean": 0.8463541666666666,
+          "std": 0.005208333333333315,
           "runs": [
             0.84375,
             0.8541666666666666,
+            0.84375,
             0.84375
           ],
+          "usage_per_example": {
+            "input_tokens": 593.4375,
+            "output_tokens": 365.3020833333333,
+            "latency": 2.9730839853485427,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 3,
             "losses": 6,
@@ -244,31 +356,47 @@
       "program": "\"\"\"BFCL representation helpers.\n\nThe functions below normalise tool specifications and wrap tool results\nin a deterministic JSON envelope. They respect the strict contract:\n* the list length and each tool's name are unchanged;\n* every tool keeps the outer ``type == \"function\"`` wrapper;\n* parameters, required fields, property keys, types and enum values are\n  preserved; only whitespace in free\u2011form description strings is collapsed.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nfrom copy import deepcopy\nfrom typing import Any, List, Dict\n\n\ndef _compact_text(text: str) -> str:\n    \"\"\"Collapse any whitespace sequence to a single space and strip ends.\"\"\"\n    return \" \".join(text.split())\n\n\ndef transform_tools(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:\n    \"\"\"\n    Return a deterministic, noise\u2011reduced version of the supplied BFCL tool\n    specifications while keeping the exact schema required by the evaluator.\n\n    Changes performed:\n    * Preserve ``type == \"function\"`` and the original tool name.\n    * Collapse whitespace in ``function.description`` and in each property\n      description.\n    * Sort the ``required`` list and the ``properties`` dictionary alphabetically.\n    * Leave all other fields (enum, unit, default, response, etc.) untouched.\n    \"\"\"\n    transformed: List[Dict[str, Any]] = []\n\n    for tool in tools:\n        # Deep\u2011copy to avoid mutating the caller's data.\n        t = deepcopy(tool)\n\n        # The outer structure must stay the same.\n        # Ensure the mandatory keys exist; if they don't, we simply pass the tool through.\n        if t.get(\"type\") != \"function\" or \"function\" not in t:\n            transformed.append(t)\n            continue\n\n        func = t[\"function\"]\n\n        # ---- description ----\n        if isinstance(func.get(\"description\"), str):\n            func[\"description\"] = _compact_text(func[\"description\"])\n\n        # ---- parameters ----\n        params = func.get(\"parameters\")\n        if isinstance(params, dict):\n            # Preserve the overall ``type`` (usually \"object\").\n            # Sort the required list for determinism.\n            if isinstance(params.get(\"required\"), list):\n                params[\"required\"] = sorted(params[\"required\"])\n\n            # Sort properties alphabetically.\n            props = params.get(\"properties\")\n            if isinstance(props, dict):\n                sorted_props: Dict[str, Any] = {}\n                for name in sorted(props.keys()):\n                    prop_spec = deepcopy(props[name])\n\n                    # Compact any description present on the property.\n                    if isinstance(prop_spec.get(\"description\"), str):\n                        prop_spec[\"description\"] = _compact_text(prop_spec[\"description\"])\n\n                    # Preserve enum, unit, default, etc. unchanged.\n                    sorted_props[name] = prop_spec\n                params[\"properties\"] = sorted_props\n\n        # Replace the (now normalised) function dict.\n        t[\"function\"] = func\n        transformed.append(t)\n\n    return transformed\n\n\ndef transform_observation(result: Any, tool_name: str) -> str:\n    \"\"\"\n    Wrap a raw tool result in a JSON envelope that tells the model\n    which tool produced it. The envelope is serialized to a compact,\n    key\u2011sorted JSON string, guaranteeing a single, sortable, non\u2011empty\n    ``str`` output.\n\n    Example output:\n    >>> transform_observation({\"balance\": 31500.0}, \"get_account_info\")\n    '{\"result\":{\"balance\":31500.0},\"tool\":\"get_account_info\"}'\n    \"\"\"\n    envelope = {\"tool\": tool_name, \"result\": result}\n    # ``separators`` removes whitespace; ``sort_keys`` ensures deterministic order.\n    return json.dumps(envelope, sort_keys=True, separators=(\",\", \":\"))",
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6875,
-          "std": 0.012499999999999956,
+          "mean": 0.696875,
+          "std": 0.021347814095749137,
           "runs": [
             0.675,
             0.6875,
-            0.7
+            0.7,
+            0.725
           ],
+          "usage_per_example": {
+            "input_tokens": 38188.425,
+            "output_tokens": 925.4,
+            "latency": 8.944289600849151,
+            "model_calls": 11.475
+          },
+          "usage_rollouts": 80,
           "vs_none": {
-            "wins": 10,
-            "losses": 8,
-            "p_value": 0.8145294189453125
+            "wins": 11,
+            "losses": 10,
+            "p_value": 1.0
           }
         },
         "irrelevance": {
-          "mean": 0.90625,
-          "std": 0.0,
+          "mean": 0.9036458333333334,
+          "std": 0.005208333333333315,
           "runs": [
             0.90625,
             0.90625,
-            0.90625
+            0.90625,
+            0.8958333333333334
           ],
+          "usage_per_example": {
+            "input_tokens": 201.58333333333334,
+            "output_tokens": 775.2395833333334,
+            "latency": 5.677571492890517,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
-            "wins": 5,
+            "wins": 4,
             "losses": 1,
-            "p_value": 0.21875
+            "p_value": 0.375
           }
         }
       }
@@ -279,27 +407,43 @@
       "program": "\"\"\"Scope-aware representation program for BFCL tools and observations.\n\nDeterministic, stdlib-only transforms:\n\n- ``transform_tools`` de-noises tool descriptions, prepends a compact scope\n  tag (lookup vs. action), and appends a ``[requires: ...]`` clause listing\n  the required parameters so the model can detect underdetermination.\n- ``transform_observation`` normalizes every tool result into a canonical\n  ``{\"ok\": bool, \"data\": ..., \"error\": str|None}`` envelope, extracts\n  prerequisite hints from error prose, parses file-op sentence results into\n  structured ``{source, destination}`` data, and hoists commonly compared\n  identity fields (``id``, ``status``, etc.) to the top of ``data``.\n\"\"\"\n\nimport json\nimport re\nfrom collections import OrderedDict\n\n\n# ---------------------------------------------------------------------------\n# transform_tools\n# ---------------------------------------------------------------------------\n\n_BOILERPLATE_PATTERNS = [\n    r\"Note that the provided function is in Python 3 syntax\\.?\",\n    r\"Note that this function is in Python 3 syntax\\.?\",\n    r\"Note that the provided function is written in Python 3 syntax\\.?\",\n    r\"\\(Python 3 syntax\\)\\.?\",\n]\n\n_BOILERPLATE_RE = re.compile(\n    r\"\\s*(\" + \"|\".join(_BOILERPLATE_PATTERNS) + r\")\\s*\",\n    re.IGNORECASE,\n)\n\n_LOOKUP_VERBS = (\n    \"search\", \"get\", \"retrieve\", \"list\", \"fetch\", \"find\", \"lookup\",\n    \"look up\", \"display\", \"read\", \"show\", \"query\", \"check\", \"view\",\n    \"cat\", \"ls\", \"grep\", \"return\",\n)\n\n_ACTION_VERBS = (\n    \"create\", \"add\", \"set\", \"update\", \"delete\", \"remove\", \"place\",\n    \"execute\", \"start\", \"stop\", \"enable\", \"disable\", \"write\", \"move\",\n    \"copy\", \"rename\", \"send\", \"submit\", \"book\", \"buy\", \"sell\", \"fill\",\n    \"register\", \"insert\", \"append\", \"modify\",\n)\n\n_LOOKUP_TAG = (\n    \"[scope: parameterized lookup \u2014 returns stored data or performs a \"\n    \"specific query; it does not answer open-ended factual, aggregate, \"\n    \"ranking, or general-knowledge questions unless all required \"\n    \"arguments are supplied]\"\n)\n\n_ACTION_TAG = (\n    \"[scope: action \u2014 mutates state or triggers a transaction; only call \"\n    \"when the user explicitly requests this action with the required \"\n    \"arguments]\"\n)\n\n\ndef _strip_boilerplate(text):\n    if not isinstance(text, str):\n        return \"\"\n    cleaned = _BOILERPLATE_RE.sub(\" \", text)\n    cleaned = re.sub(r\"\\s+\", \" \", cleaned).strip()\n    return cleaned\n\n\ndef _classify(description, required):\n    desc_lower = (description or \"\").lower()\n    has_lookup = any(v in desc_lower for v in _LOOKUP_VERBS)\n    has_action = any(v in desc_lower for v in _ACTION_VERBS)\n    if has_action and not has_lookup:\n        return _ACTION_TAG\n    if has_lookup and not has_action:\n        return _LOOKUP_TAG\n    # Ambiguous: prefer action when required args exist, else lookup.\n    if required:\n        return _ACTION_TAG\n    return _LOOKUP_TAG\n\n\ndef _required_clause(required):\n    if not required:\n        return \"\"\n    req = [str(r) for r in required]\n    return \" [requires: \" + \", \".join(req) + \"]\"\n\n\ndef _rewrite_description(desc, required):\n    cleaned = _strip_boilerplate(desc)\n    if not cleaned:\n        cleaned = \"Tool with no description provided.\"\n    tag = _classify(cleaned, required)\n    clause = _required_clause(required)\n    return f\"{tag} {cleaned}{clause}\"\n\n\ndef _rewrite_param_description(desc, prop_type):\n    if not isinstance(desc, str):\n        desc = \"\"\n    cleaned = re.sub(r\"\\s+\", \" \", desc).strip()\n    if not cleaned:\n        type_hint = f\" ({prop_type})\" if prop_type else \"\"\n        return f\"Parameter value{type_hint}.\"\n    if prop_type and prop_type.lower() not in cleaned.lower():\n        cleaned = f\"{cleaned} ({prop_type})\"\n    return cleaned\n\n\ndef transform_tools(tools):\n    out = []\n    for tool in tools:\n        if not isinstance(tool, dict):\n            out.append(tool)\n            continue\n        new_tool = dict(tool)\n        fn = new_tool.get(\"function\")\n        if not isinstance(fn, dict):\n            out.append(new_tool)\n            continue\n        new_fn = dict(fn)\n\n        params = new_fn.get(\"parameters\")\n        required = []\n        if isinstance(params, dict):\n            req_val = params.get(\"required\")\n            if isinstance(req_val, list):\n                required = list(req_val)\n\n        new_fn[\"description\"] = _rewrite_description(\n            fn.get(\"description\", \"\"), required\n        )\n\n        if isinstance(params, dict):\n            new_params = dict(params)\n            props = new_params.get(\"properties\")\n            if isinstance(props, dict):\n                new_props = OrderedDict()\n                for pkey, pval in props.items():\n                    if isinstance(pval, dict):\n                        new_pv = dict(pval)\n                        ptype = new_pv.get(\"type\")\n                        if isinstance(new_pv.get(\"description\"), str):\n                            new_pv[\"description\"] = _rewrite_param_description(\n                                new_pv[\"description\"], ptype\n                            )\n                        new_props[pkey] = new_pv\n                    else:\n                        new_props[pkey] = pval\n                new_params[\"properties\"] = dict(new_props)\n            new_fn[\"parameters\"] = new_params\n\n        resp = new_fn.get(\"response\")\n        if isinstance(resp, dict):\n            new_resp = dict(resp)\n            rprops = new_resp.get(\"properties\")\n            if isinstance(rprops, dict):\n                new_rprops = {}\n                for rkey, rval in rprops.items():\n                    if isinstance(rval, dict):\n                        new_rv = dict(rval)\n                        if isinstance(new_rv.get(\"description\"), str):\n                            cleaned = re.sub(\n                                r\"\\s+\", \" \", new_rv[\"description\"]\n                            ).strip()\n                            new_rv[\"description\"] = cleaned or \"Response field.\"\n                        new_rprops[rkey] = new_rv\n                    else:\n                        new_rprops[rkey] = rval\n                new_resp[\"properties\"] = new_rprops\n            new_fn[\"response\"] = new_resp\n\n        new_tool[\"function\"] = new_fn\n        out.append(new_tool)\n\n    return out\n\n\n# ---------------------------------------------------------------------------\n# transform_observation\n# ---------------------------------------------------------------------------\n\n_MAX_STR = 400\n\n_QUOTED = r\"['\\\"]([^'\\\"]+)['\\\"]\"\n\n_COPY_RE = re.compile(\n    r\"^\\s*\" + _QUOTED + r\"\\s+(?:has been\\s+)?copied to\\s+\" + _QUOTED,\n    re.IGNORECASE,\n)\n_MOVE_RE = re.compile(\n    r\"^\\s*\" + _QUOTED + r\"\\s+(?:has been\\s+)?moved to\\s+\" + _QUOTED,\n    re.IGNORECASE,\n)\n_RENAME_RE = re.compile(\n    r\"^\\s*\" + _QUOTED + r\"\\s+(?:has been\\s+)?renamed to\\s+\" + _QUOTED,\n    re.IGNORECASE,\n)\n\n_HINT_RE = re.compile(\n    r\"([A-Z][^.!?]*?(?:must be|needs? to be|should be|is required to be|\"\n    r\"has to be|please\\s+\\w+|lock|unlock|press|insert|provide)[^.!?]*[.!?])\",\n    re.IGNORECASE,\n)\n\n_HOIST_KEYS = (\n    \"id\",\n    \"status\",\n    \"current_working_directory\",\n    \"cwd\",\n    \"watchlist\",\n    \"balance\",\n    \"order_id\",\n    \"destination\",\n    \"source\",\n)\n\n\ndef _clip(value):\n    if isinstance(value, str):\n        if len(value) > _MAX_STR:\n            return value[:_MAX_STR] + \"...\"\n        return value\n    if isinstance(value, list):\n        return [_clip(v) for v in value]\n    if isinstance(value, dict):\n        return {k: _clip(v) for k, v in value.items()}\n    return value\n\n\ndef _extract_hint(text):\n    if not isinstance(text, str):\n        return None\n    match = _HINT_RE.search(text)\n    if match:\n        return match.group(1).strip()\n    return text.strip()[:200] or None\n\n\ndef _parse_sentence_result(sentence):\n    if not isinstance(sentence, str):\n        return None\n    for pattern, kind in (\n        (_COPY_RE, \"copy\"),\n        (_MOVE_RE, \"move\"),\n        (_RENAME_RE, \"rename\"),\n    ):\n        m = pattern.match(sentence)\n        if m:\n            return OrderedDict(\n                [\n                    (\"operation\", kind),\n                    (\"source\", m.group(1)),\n                    (\"destination\", m.group(2)),\n                ]\n            )\n    return None\n\n\ndef _hoist_fields(data):\n    if not isinstance(data, dict):\n        return data\n    ordered = OrderedDict()\n    for k in _HOIST_KEYS:\n        if k in data:\n            ordered[k] = data[k]\n    for k, v in data.items():\n        if k not in ordered:\n            ordered[k] = v\n    return ordered\n\n\ndef _build_envelope(data, ok=True, error=None, hint=None):\n    env = OrderedDict()\n    env[\"ok\"] = ok\n    env[\"data\"] = _clip(data) if data is not None else None\n    env[\"error\"] = error\n    if hint:\n        env[\"hint\"] = hint\n    return json.dumps(env, ensure_ascii=False)\n\n\ndef transform_observation(result, tool_name):\n    # Total handling: None / empty / primitive / list / dict / str.\n    if result is None:\n        return _build_envelope(\n            None,\n            ok=False,\n            error=\"no result returned by tool\",\n        )\n\n    if isinstance(result, str):\n        stripped = result.strip()\n        if not stripped:\n            return _build_envelope(\n                None, ok=False, error=\"empty result returned by tool\"\n            )\n        # Try parsing as JSON first \u2014 many tools return serialized JSON.\n        parsed = None\n        if stripped[0] in \"{[\":\n            try:\n                parsed = json.loads(stripped)\n            except (ValueError, TypeError):\n                parsed = None\n        if parsed is not None:\n            return transform_observation(parsed, tool_name)\n        # Sentence-style file-op detection.\n        file_data = _parse_sentence_result(stripped)\n        if file_data is not None:\n            return _build_envelope(file_data, ok=True)\n        # Treat as freeform error if it mentions error-like keywords.\n        low = stripped.lower()\n        is_err = any(\n            kw in low\n            for kw in (\"error\", \"fail\", \"cannot\", \"unable\", \"not allowed\",\n                       \"denied\", \"invalid\", \"missing\")\n        )\n        if is_err:\n            hint = _extract_hint(stripped)\n            return _build_envelope(\n                None, ok=False, error=stripped, hint=hint\n            )\n        return _build_envelope(stripped, ok=True)\n\n    if isinstance(result, list):\n        # A list of results \u2014 pass through as data.\n        return _build_envelope(result, ok=True)\n\n    if isinstance(result, dict):\n        # Error payload.\n        if \"error\" in result and result.get(\"error\") is not None:\n            err_val = result.get(\"error\")\n            err_text = (\n                err_val if isinstance(err_val, str)\n                else json.dumps(err_val, ensure_ascii=False)\n            )\n            hint = _extract_hint(err_text)\n            # Preserve any other data fields alongside the error.\n            data = None\n            extras = {k: v for k, v in result.items() if k != \"error\"}\n            if extras:\n                data = _hoist_fields(extras)\n            return _build_envelope(\n                data, ok=False, error=err_text, hint=hint\n            )\n\n        # Unwrap single-key \"result\" payload when it's a sentence.\n        if len(result) == 1 and \"result\" in result:\n            inner = result[\"result\"]\n            if isinstance(inner, str):\n                file_data = _parse_sentence_result(inner.strip())\n                if file_data is not None:\n                    return _build_envelope(file_data, ok=True)\n            return _build_envelope(inner, ok=True)\n\n        # General dict result: hoist identity fields.\n        hoisted = _hoist_fields(result)\n        # If there's a nested \"result\" sentence alongside other keys, still\n        # keep it as-is \u2014 hoisting is orthogonal.\n        return _build_envelope(hoisted, ok=True)\n\n    # Fallback: any other primitive type.\n    return _build_envelope(result, ok=True)\n",
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6666666666666666,
-          "std": 0.04732423621500224,
+          "mean": 0.675,
+          "std": 0.042081270576508616,
           "runs": [
             0.6875,
             0.7,
-            0.6125
+            0.6125,
+            0.7
           ],
+          "usage_per_example": {
+            "input_tokens": 46195.4125,
+            "output_tokens": 938.75,
+            "latency": 18.669678673148155,
+            "model_calls": 10.9875
+          },
+          "usage_rollouts": 80,
           "vs_none": {
-            "wins": 9,
-            "losses": 7,
-            "p_value": 0.803619384765625
+            "wins": 10,
+            "losses": 10,
+            "p_value": 1.0
           }
         },
         "irrelevance": {
-          "mean": 0.9444444444444443,
-          "std": 0.00601406530405858,
+          "mean": 0.9401041666666666,
+          "std": 0.009973199039128487,
           "runs": [
             0.9375,
             0.9479166666666666,
-            0.9479166666666666
+            0.9479166666666666,
+            0.9270833333333334
           ],
+          "usage_per_example": {
+            "input_tokens": 239.08333333333334,
+            "output_tokens": 815.1666666666666,
+            "latency": 16.708893184860546,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 8,
             "losses": 0,
@@ -314,27 +458,43 @@
       "program": null,
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.6833333333333332,
-          "std": 0.0473242362150023,
+          "mean": 0.678125,
+          "std": 0.04001952648395533,
           "runs": [
             0.7375,
             0.65,
+            0.6625,
             0.6625
           ],
+          "usage_per_example": {
+            "input_tokens": 53633.0875,
+            "output_tokens": 1186.2125,
+            "latency": 10.807665833830834,
+            "model_calls": 11.3375
+          },
+          "usage_rollouts": 80,
           "vs_none": {
             "wins": 15,
-            "losses": 13,
-            "p_value": 0.8505540192127228
+            "losses": 17,
+            "p_value": 0.860050065908581
           }
         },
         "irrelevance": {
           "mean": 0.9375,
-          "std": 0.01041666666666663,
+          "std": 0.008505172717997117,
           "runs": [
             0.9375,
             0.9479166666666666,
-            0.9270833333333334
+            0.9270833333333334,
+            0.9375
           ],
+          "usage_per_example": {
+            "input_tokens": 1647.4375,
+            "output_tokens": 269.6875,
+            "latency": 2.029644956191381,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 9,
             "losses": 0,
@@ -349,27 +509,43 @@
       "program": "\"\"\"\nImproved representation module for BFCL.\n\n- `transform_tools`  : sanitises the tool specifications while keeping the\n  schema (names, types, required fields, enums) unchanged.\n- `transform_observation` : normalises a tool result, removes noisy\n  auxiliary fields, and presents a compact JSON string that the model can\n  reason over deterministically.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport re\nfrom typing import Any, Dict, List\n\n\n# --------------------------------------------------------------------------- #\n# Utility helpers\n# --------------------------------------------------------------------------- #\ndef _compact_whitespace(text: str) -> str:\n    \"\"\"Collapse any run of whitespace to a single space and strip.\"\"\"\n    return re.sub(r\"\\s+\", \" \", text).strip()\n\n\ndef _is_primitive(value: Any) -> bool:\n    \"\"\"True for JSON\u2011primitive values (including None).\"\"\"\n    return isinstance(value, (str, int, float, bool)) or value is None\n\n\ndef _is_primitive_list(value: Any) -> bool:\n    \"\"\"True if value is a list whose every element is a primitive.\"\"\"\n    if not isinstance(value, list):\n        return False\n    return all(_is_primitive(v) for v in value)\n\n\n# --------------------------------------------------------------------------- #\n# Tool transformation\n# --------------------------------------------------------------------------- #\ndef transform_tools(tools: List[Dict]) -> List[Dict]:\n    \"\"\"\n    Return a new list of tool specifications that is schema\u2011identical to the\n    input but with all free\u2011form description strings normalised (whitespace\n    reduced).  This strips no structural information, satisfying the strict\n    contract that the schema (names, types, required fields, enums, etc.) stays\n    exactly the same.\n    \"\"\"\n    transformed: List[Dict] = []\n\n    for tool in tools:\n        # Deep\u2011copy via serialization to avoid mutating the caller's objects.\n        tool_copy: Dict = json.loads(json.dumps(tool))\n\n        # ---- function description -------------------------------------------------\n        func = tool_copy.get(\"function\", {})\n        if \"description\" in func and isinstance(func[\"description\"], str):\n            func[\"description\"] = _compact_whitespace(func[\"description\"])\n\n        # ---- parameter property descriptions ---------------------------------------\n        parameters = func.get(\"parameters\", {})\n        if isinstance(parameters, dict):\n            properties = parameters.get(\"properties\", {})\n            for prop in properties.values():\n                if isinstance(prop, dict) and \"description\" in prop:\n                    prop[\"description\"] = _compact_whitespace(prop[\"description\"])\n\n        # ---- response description -------------------------------------------------\n        response = func.get(\"response\", {})\n        if isinstance(response, dict):\n            # response may contain nested 'properties' similar to parameters\n            resp_props = response.get(\"properties\", {})\n            for resp_prop in resp_props.values():\n                if isinstance(resp_prop, dict) and \"description\" in resp_prop:\n                    resp_prop[\"description\"] = _compact_whitespace(resp_prop[\"description\"])\n\n        transformed.append(tool_copy)\n\n    return transformed\n\n\n# --------------------------------------------------------------------------- #\n# Observation transformation\n# --------------------------------------------------------------------------- #\ndef transform_observation(result: str, tool_name: str) -> str:  # noqa: D401\n    \"\"\"\n    Normalise a tool's raw JSON result.\n\n    1. Parse the JSON (fallback to the raw string if parsing fails).\n    2. If an ``error`` field is present, return only that field.\n    3. Keep keys whose values are JSON\u2011primitives or lists of primitives.\n       All other (nested) structures are dropped as they are usually noisy\n       auxiliary data that the model does not need for the next turn.\n    4. Return the compact JSON string (no extra whitespace).\n\n    The function guarantees a non\u2011empty string for any non\u2011empty input.\n    \"\"\"\n    # ------------------------------------------------------------------- #\n    # 1. Parse the incoming result.\n    # ------------------------------------------------------------------- #\n    try:\n        obj: Any = json.loads(result) if isinstance(result, str) else result\n    except Exception:\n        # Not JSON \u2013 return the trimmed original string.\n        return result.strip() or \"\"\n\n    # ------------------------------------------------------------------- #\n    # 2. Surface explicit errors.\n    # ------------------------------------------------------------------- #\n    if isinstance(obj, dict) and \"error\" in obj:\n        # Preserve only the error message.\n        return json.dumps({\"error\": obj[\"error\"]}, separators=(\",\", \":\"))\n\n    # ------------------------------------------------------------------- #\n    # 3. Filter to primitive values or primitive lists.\n    # ------------------------------------------------------------------- #\n    if isinstance(obj, dict):\n        filtered: Dict[str, Any] = {}\n        for key, value in obj.items():\n            if _is_primitive(value) or _is_primitive_list(value):\n                filtered[key] = value\n        # If filtering removed everything (unlikely), fall back to the original.\n        if not filtered:\n            filtered = obj\n        normalized = json.dumps(filtered, separators=(\",\", \":\"))\n    else:\n        # For non\u2011dict results (e.g., a plain string or number) just dump them.\n        normalized = json.dumps(obj, separators=(\",\", \":\"))\n\n    return normalized",
       "test_accuracy": {
         "multi_turn_base": {
-          "mean": 0.7208333333333333,
-          "std": 0.019094065395649375,
+          "mean": 0.715625,
+          "std": 0.018750000000000037,
           "runs": [
             0.7375,
             0.7,
-            0.725
+            0.725,
+            0.7
           ],
+          "usage_per_example": {
+            "input_tokens": 54618.6875,
+            "output_tokens": 1034.8625,
+            "latency": 22.980981096625328,
+            "model_calls": 11.2875
+          },
+          "usage_rollouts": 80,
           "vs_none": {
             "wins": 19,
-            "losses": 10,
-            "p_value": 0.13604594767093658
+            "losses": 13,
+            "p_value": 0.37708558747544885
           }
         },
         "irrelevance": {
           "mean": 0.9270833333333334,
-          "std": 0.010416666666666685,
+          "std": 0.008505172717997162,
           "runs": [
             0.9270833333333334,
             0.9166666666666666,
-            0.9375
+            0.9375,
+            0.9270833333333334
           ],
+          "usage_per_example": {
+            "input_tokens": 1779.4375,
+            "output_tokens": 318.3229166666667,
+            "latency": 6.617120864490668,
+            "model_calls": 1.0
+          },
+          "usage_rollouts": 96,
           "vs_none": {
             "wins": 8,
             "losses": 1,

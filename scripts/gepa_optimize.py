@@ -267,6 +267,7 @@ class BFCLSystemPromptAdapter:
             "id": entry["id"],
             "category": category,
             "score": float(valid),
+            "error_type": check.get("error_type"),  # BFCL's checker label; None when correct
             "record": {
                 "Inputs": _clip(inputs),
                 "Generated Outputs": _clip(outputs),

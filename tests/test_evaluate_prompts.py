@@ -101,6 +101,23 @@ class EvaluatePromptsTests(unittest.TestCase):
         self.assertEqual(irr["usage_per_example"]["input_tokens"], 300)
         self.assertEqual(summary["none"]["test_accuracy"]["multi_turn_base"]["usage_per_example"]["input_tokens"], 200)
 
+    def test_traces_go_to_a_side_file(self):
+        def run_one(example, system_prompt):
+            return {"id": example["entry"]["id"], "category": example["category"], "score": 0.0,
+                    "error_type": "multi_turn:force_terminated", "record": {"Feedback": "Wrong."}}
+
+        adapter = BFCLSystemPromptAdapter("m", 1)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(adapter, "run_one", side_effect=run_one):
+            main, traces = Path(tmp) / "m" / "rollouts.jsonl", Path(tmp) / "m-traces" / "rollouts.jsonl"
+            main.parent.mkdir()
+            evaluate(adapter, {"none": ("", None)}, _examples(1), 1, main, 1, traces)
+            main_rows = [json.loads(l) for l in main.read_text().splitlines()]
+            trace_rows = [json.loads(l) for l in traces.read_text().splitlines()]
+        self.assertEqual(len(main_rows), 2)
+        self.assertTrue(all("record" not in r for r in main_rows))
+        self.assertEqual([r["error_type"] for r in trace_rows], ["multi_turn:force_terminated"] * 2)
+        self.assertEqual({r["id"] for r in trace_rows}, {r["id"] for r in main_rows})
+
     def test_sign_test(self):
         self.assertEqual(sign_test([1, 1, 1, 0], [1, 1, 1, 0]), {"wins": 0, "losses": 0, "p_value": 1.0})
         # 9 wins, 1 loss: two-sided p = 2 * 11 / 1024
