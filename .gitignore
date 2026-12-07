@@ -8,6 +8,7 @@ data/
 output/opro/*/log.txt
 output/opro/*/checkpoint.jsonl
 output/eval/*/log.txt
+output/verify/*/*/log.txt
 output/*/gepa_state/
 output/*/checkpoint.jsonl
 bfcl_official_results_old/

@@ -150,9 +150,25 @@ class BFCLSystemPromptAdapter:
         )
 
         class SystemPromptHandler(OpenAICompletionsHandler):
-            def __init__(self, *args, program=None, **kwargs):
+            def __init__(self, *args, program=None, verifier=None, **kwargs):
                 super().__init__(*args, **kwargs)
                 self.program = program
+                self.verifier = verifier
+                self._is_multi_turn = False
+                self._turn_retries = 0
+                self._turn_start_idx = 0
+                self._verifier_stats = {
+                    "checks": 0,
+                    "retries": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "latency": 0.0,
+                    "feedbacks": [],
+                }
+
+            def _pre_query_processing_FC(self, inference_data, test_entry):
+                self._is_multi_turn = "involved_classes" in test_entry
+                return super()._pre_query_processing_FC(inference_data, test_entry)
 
             def add_first_turn_message_FC(self, inference_data, first_turn_message):
                 if self.system_prompt:
@@ -160,7 +176,54 @@ class BFCLSystemPromptAdapter:
                         {"role": "system", "content": self.system_prompt},
                         *first_turn_message,
                     ]
-                return super().add_first_turn_message_FC(inference_data, first_turn_message)
+                inference_data = super().add_first_turn_message_FC(inference_data, first_turn_message)
+                self._turn_retries = 0
+                self._turn_start_idx = 1 if self.system_prompt else 0
+                return inference_data
+
+            def _add_next_turn_user_message_FC(self, inference_data, user_message):
+                self._turn_retries = 0
+                self._turn_start_idx = len(inference_data["message"])
+                return super()._add_next_turn_user_message_FC(inference_data, user_message)
+
+            def _query_FC(self, inference_data):
+                api_response, query_latency = super()._query_FC(inference_data)
+                if self.verifier is None or not self._is_multi_turn:
+                    return api_response, query_latency
+                msg = api_response.choices[0].message
+                if getattr(msg, "tool_calls", None) or self._turn_retries >= self.verifier.max_retries:
+                    return api_response, query_latency
+                # Model returned plain text to end the turn; verify completion before BFCL advances.
+                turn_messages = inference_data["message"][self._turn_start_idx :]
+                if not self.verifier.should_verify(turn_messages):
+                    return api_response, query_latency
+                prior_start = 1 if self.system_prompt else 0
+                draft_reply = msg.content or ""
+                verdict = self.verifier.verify_turn(
+                    client=self.client,
+                    turn_messages=turn_messages,
+                    draft_reply=draft_reply,
+                    tools=inference_data.get("tools", []),
+                    prior_messages=inference_data["message"][prior_start : self._turn_start_idx],
+                )
+                self._verifier_stats["checks"] += 1
+                self._verifier_stats["input_tokens"] += verdict.get("input_tokens", 0)
+                self._verifier_stats["output_tokens"] += verdict.get("output_tokens", 0)
+                self._verifier_stats["latency"] += verdict.get("latency", 0.0)
+                if verdict["ok"]:
+                    return api_response, query_latency
+                self._turn_retries += 1
+                self._verifier_stats["retries"] += 1
+                self._verifier_stats["feedbacks"].append(verdict["feedback"])
+                # Keep role alternation valid (assistant -> user -> next assistant) for OpenAI APIs.
+                inference_data["message"].append(
+                    {"role": "assistant", "content": draft_reply or "(no response)"}
+                )
+                inference_data["message"].append(
+                    {"role": "user", "content": self.verifier.format_nudge(verdict["feedback"])}
+                )
+                retry_response, retry_latency = super()._query_FC(inference_data)
+                return retry_response, query_latency + retry_latency
 
             def _compile_tools(self, inference_data, test_entry):
                 inference_data = super()._compile_tools(inference_data, test_entry)
@@ -189,7 +252,7 @@ class BFCLSystemPromptAdapter:
         self.model = model
         self.workers = workers
 
-    def run_one(self, example, system_prompt, program=None):
+    def run_one(self, example, system_prompt, program=None, verifier=None):
         from bfcl_eval.eval_checker import eval_runner
         from bfcl_eval.eval_checker.multi_turn_eval import multi_turn_utils
 
@@ -203,6 +266,7 @@ class BFCLSystemPromptAdapter:
             is_fc_model=True,
             system_prompt=system_prompt,
             program=program,
+            verifier=verifier,
         )
         handler.model_name_underline_replaced = run_name
         # A single ARC call can take over a minute; retry transient failures here.
@@ -250,7 +314,7 @@ class BFCLSystemPromptAdapter:
                 else f"Wrong. Checker result: {_clip(check.get('error'))}. "
                 f"Expected function calls per turn: {_clip(example['ground_truth'])}"
             )
-        return {
+        rollout = {
             "id": entry["id"],
             "category": category,
             "score": float(valid),
@@ -260,6 +324,9 @@ class BFCLSystemPromptAdapter:
                 "Feedback": feedback,
             },
         }
+        if verifier is not None:
+            rollout["verifier"] = dict(handler._verifier_stats)
+        return rollout
 
     def run_one_reconnecting(self, example, system_prompt, waits=(30, 60, 120, 240), **kwargs):
         """Reruns a rollout from scratch after a lost connection; the SDK's own retries give up within seconds."""
@@ -271,8 +338,12 @@ class BFCLSystemPromptAdapter:
                 time.sleep(wait)
         return self.run_one(example, system_prompt, **kwargs)  # still down after ~7 minutes: let the error stop the run
 
-    def evaluate(self, examples, system_prompt, program=None):
-        kwargs = {} if program is None else {"program": program}
+    def evaluate(self, examples, system_prompt, program=None, verifier=None):
+        kwargs = {}
+        if program is not None:
+            kwargs["program"] = program
+        if verifier is not None:
+            kwargs["verifier"] = verifier
         with ThreadPoolExecutor(self.workers) as pool:
             return list(pool.map(lambda example: self.run_one_reconnecting(example, system_prompt, **kwargs), examples))
 

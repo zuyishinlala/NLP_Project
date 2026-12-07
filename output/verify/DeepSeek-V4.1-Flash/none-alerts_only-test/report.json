@@ -1,0 +1,60 @@
+{
+  "model": "DeepSeek-V4.1-Flash",
+  "verifier_model": "DeepSeek-V4.1-Flash",
+  "base_method": "none",
+  "trigger": "alerts_only",
+  "max_retries": 1,
+  "split": "test",
+  "repeats": 3,
+  "example_count": 80,
+  "results": {
+    "multi_turn_base": {
+      "mean": 0.7166666666666667,
+      "std": 0.019094065395649375,
+      "runs": [
+        0.7375,
+        0.7125,
+        0.7
+      ],
+      "avg_checks": 0.5291666666666667,
+      "avg_retries": 0.0875,
+      "retry_rate": 0.16535433070866143,
+      "avg_verifier_input_tokens": 1234.6625,
+      "avg_verifier_output_tokens": 62.13333333333333,
+      "avg_verifier_latency_s": 0.6615958333333333,
+      "vs_none": {
+        "wins": 15,
+        "losses": 9,
+        "p_value": 0.30745625495910645
+      },
+      "rescued_vs_none": [
+        "multi_turn_base_114",
+        "multi_turn_base_116",
+        "multi_turn_base_125",
+        "multi_turn_base_156",
+        "multi_turn_base_158",
+        "multi_turn_base_199",
+        "multi_turn_base_31",
+        "multi_turn_base_32",
+        "multi_turn_base_41",
+        "multi_turn_base_55",
+        "multi_turn_base_6",
+        "multi_turn_base_79",
+        "multi_turn_base_8",
+        "multi_turn_base_87",
+        "multi_turn_base_98"
+      ],
+      "regressed_vs_none": [
+        "multi_turn_base_122",
+        "multi_turn_base_13",
+        "multi_turn_base_131",
+        "multi_turn_base_154",
+        "multi_turn_base_168",
+        "multi_turn_base_180",
+        "multi_turn_base_36",
+        "multi_turn_base_61",
+        "multi_turn_base_94"
+      ]
+    }
+  }
+}

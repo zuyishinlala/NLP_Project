@@ -1,0 +1,52 @@
+{
+  "model": "gpt-oss-120b",
+  "verifier_model": "gpt-oss-120b",
+  "base_method": "none",
+  "trigger": "alerts_only",
+  "max_retries": 1,
+  "split": "test",
+  "repeats": 3,
+  "example_count": 80,
+  "results": {
+    "multi_turn_base": {
+      "mean": 0.7333333333333334,
+      "std": 0.007216878364870361,
+      "runs": [
+        0.7375,
+        0.725,
+        0.7375
+      ],
+      "avg_checks": 0.5916666666666667,
+      "avg_retries": 0.1125,
+      "retry_rate": 0.19014084507042253,
+      "avg_verifier_input_tokens": 1273.0875,
+      "avg_verifier_output_tokens": 179.275,
+      "avg_verifier_latency_s": 1.6915708333333332,
+      "vs_none": {
+        "wins": 14,
+        "losses": 2,
+        "p_value": 0.004180908203125
+      },
+      "rescued_vs_none": [
+        "multi_turn_base_0",
+        "multi_turn_base_125",
+        "multi_turn_base_13",
+        "multi_turn_base_131",
+        "multi_turn_base_168",
+        "multi_turn_base_180",
+        "multi_turn_base_190",
+        "multi_turn_base_199",
+        "multi_turn_base_29",
+        "multi_turn_base_31",
+        "multi_turn_base_32",
+        "multi_turn_base_79",
+        "multi_turn_base_86",
+        "multi_turn_base_90"
+      ],
+      "regressed_vs_none": [
+        "multi_turn_base_174",
+        "multi_turn_base_94"
+      ]
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "model": "GLM-5.3",
+  "verifier_model": "GLM-5.3",
+  "base_method": "autoindex_on_gepa",
+  "max_retries": 1,
+  "split": "test",
+  "repeats": 3,
+  "example_count": 80,
+  "results": {
+    "multi_turn_base": {
+      "mean": 0.8458333333333333,
+      "std": 0.019094065395649375,
+      "runs": [
+        0.8625,
+        0.825,
+        0.85
+      ],
+      "avg_checks": 3.8375,
+      "avg_retries": 0.04583333333333333,
+      "retry_rate": 0.011943539630836048,
+      "avg_verifier_input_tokens": 8206.395833333334,
+      "avg_verifier_output_tokens": 513.2375,
+      "avg_verifier_latency_s": 16.8677125,
+      "vs_none": {
+        "wins": 13,
+        "losses": 7,
+        "p_value": 0.26317596435546875
+      },
+      "rescued_vs_none": [
+        "multi_turn_base_130",
+        "multi_turn_base_148",
+        "multi_turn_base_168",
+        "multi_turn_base_31",
+        "multi_turn_base_36",
+        "multi_turn_base_58",
+        "multi_turn_base_59",
+        "multi_turn_base_6",
+        "multi_turn_base_60",
+        "multi_turn_base_79",
+        "multi_turn_base_8",
+        "multi_turn_base_90",
+        "multi_turn_base_98"
+      ],
+      "regressed_vs_none": [
+        "multi_turn_base_114",
+        "multi_turn_base_145",
+        "multi_turn_base_32",
+        "multi_turn_base_55",
+        "multi_turn_base_61",
+        "multi_turn_base_86",
+        "multi_turn_base_87"
+      ],
+      "vs_base": {
+        "wins": 3,
+        "losses": 5,
+        "p_value": 0.7265625
+      },
+      "rescued_vs_base": [
+        "multi_turn_base_55",
+        "multi_turn_base_79",
+        "multi_turn_base_90"
+      ],
+      "regressed_vs_base": [
+        "multi_turn_base_114",
+        "multi_turn_base_145",
+        "multi_turn_base_61",
+        "multi_turn_base_66",
+        "multi_turn_base_86"
+      ]
+    }
+  }
+}

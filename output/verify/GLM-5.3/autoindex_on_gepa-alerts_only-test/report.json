@@ -1,0 +1,78 @@
+{
+  "model": "GLM-5.3",
+  "verifier_model": "GLM-5.3",
+  "base_method": "autoindex_on_gepa",
+  "trigger": "alerts_only",
+  "max_retries": 1,
+  "split": "test",
+  "repeats": 3,
+  "example_count": 80,
+  "results": {
+    "multi_turn_base": {
+      "mean": 0.8416666666666667,
+      "std": 0.019094065395649375,
+      "runs": [
+        0.8375,
+        0.8625,
+        0.825
+      ],
+      "avg_checks": 0.3375,
+      "avg_retries": 0.016666666666666666,
+      "retry_rate": 0.04938271604938271,
+      "avg_verifier_input_tokens": 803.4875,
+      "avg_verifier_output_tokens": 68.5125,
+      "avg_verifier_latency_s": 2.761575,
+      "vs_none": {
+        "wins": 13,
+        "losses": 8,
+        "p_value": 0.38331031799316406
+      },
+      "rescued_vs_none": [
+        "multi_turn_base_130",
+        "multi_turn_base_148",
+        "multi_turn_base_168",
+        "multi_turn_base_31",
+        "multi_turn_base_36",
+        "multi_turn_base_58",
+        "multi_turn_base_59",
+        "multi_turn_base_6",
+        "multi_turn_base_60",
+        "multi_turn_base_79",
+        "multi_turn_base_8",
+        "multi_turn_base_90",
+        "multi_turn_base_98"
+      ],
+      "regressed_vs_none": [
+        "multi_turn_base_114",
+        "multi_turn_base_175",
+        "multi_turn_base_21",
+        "multi_turn_base_29",
+        "multi_turn_base_32",
+        "multi_turn_base_45",
+        "multi_turn_base_55",
+        "multi_turn_base_87"
+      ],
+      "vs_base": {
+        "wins": 4,
+        "losses": 8,
+        "p_value": 0.3876953125
+      },
+      "rescued_vs_base": [
+        "multi_turn_base_55",
+        "multi_turn_base_6",
+        "multi_turn_base_79",
+        "multi_turn_base_90"
+      ],
+      "regressed_vs_base": [
+        "multi_turn_base_114",
+        "multi_turn_base_175",
+        "multi_turn_base_21",
+        "multi_turn_base_29",
+        "multi_turn_base_31",
+        "multi_turn_base_45",
+        "multi_turn_base_58",
+        "multi_turn_base_66"
+      ]
+    }
+  }
+}
