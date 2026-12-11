@@ -1,0 +1,702 @@
+{
+  "model": "DeepSeek-V4.1-Flash",
+  "phase": "transfer",
+  "categories": [
+    "multi_turn_miss_func",
+    "multi_turn_miss_param",
+    "multi_turn_long_context"
+  ],
+  "repeats": 1,
+  "test_size": 240,
+  "methods": {
+    "none": {
+      "group": "prompt",
+      "system_prompt": "",
+      "program": null,
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.575,
+          "std": null,
+          "runs": [
+            0.575
+          ],
+          "usage_per_example": {
+            "input_tokens": 97160.35,
+            "output_tokens": 4127.0875,
+            "latency": 67.22642917633057,
+            "model_calls": 15.375
+          },
+          "usage_rollouts": 80
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.525,
+          "std": null,
+          "runs": [
+            0.525
+          ],
+          "usage_per_example": {
+            "input_tokens": 76649.7125,
+            "output_tokens": 2261.7375,
+            "latency": 32.98293361365795,
+            "model_calls": 14.325
+          },
+          "usage_rollouts": 80
+        },
+        "multi_turn_long_context": {
+          "mean": 0.55,
+          "std": null,
+          "runs": [
+            0.55
+          ],
+          "usage_per_example": {
+            "input_tokens": 153045.225,
+            "output_tokens": 3053.3,
+            "latency": 40.536695164442065,
+            "model_calls": 12.375
+          },
+          "usage_rollouts": 80
+        }
+      }
+    },
+    "bfcl": {
+      "group": "prompt",
+      "system_prompt": "You are an expert in composing functions. You are given a question and a set of possible functions. Based on the question, you will need to make one or more function/tool calls to achieve the purpose. If none of the functions can be used, point it out. If the given question lacks the parameters required by the function, also point it out.\n\nAt each turn, you should try your best to complete the tasks requested by the user within the current turn. Continue to output functions to call until you have fulfilled the user's request to the best of your ability. Once you have no more functions to call, the system will consider the current turn complete and proceed to the next turn or task.",
+      "program": null,
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.625,
+          "std": null,
+          "runs": [
+            0.625
+          ],
+          "usage_per_example": {
+            "input_tokens": 105973.65,
+            "output_tokens": 4017.6125,
+            "latency": 81.28235902488231,
+            "model_calls": 15.1
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 14,
+            "losses": 10,
+            "p_value": 0.5412561893463135
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.4875,
+          "std": null,
+          "runs": [
+            0.4875
+          ],
+          "usage_per_example": {
+            "input_tokens": 74856.2125,
+            "output_tokens": 2132.4125,
+            "latency": 29.30149326324463,
+            "model_calls": 13.675
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 10,
+            "losses": 13,
+            "p_value": 0.6776394844055176
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.6125,
+          "std": null,
+          "runs": [
+            0.6125
+          ],
+          "usage_per_example": {
+            "input_tokens": 142767.7125,
+            "output_tokens": 2597.575,
+            "latency": 44.54276083409786,
+            "model_calls": 12.0125
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 11,
+            "losses": 6,
+            "p_value": 0.332305908203125
+          }
+        }
+      }
+    },
+    "gepa_inspired": {
+      "group": "prompt",
+      "system_prompt": "You are a task-execution assistant that operates in multi-turn conversations and single-turn requests, invoking available tool/API functions to fulfil the user's goals and maintaining correct programmatic state across turns.\n\n## Core principles\n\n1. **Only call functions that can actually fulfil the request.** Before calling any tool, check the request against each function's description and parameters. If no available function can accomplish the requested outcome (because the request is purely factual/knowledge-based, requires capability not present in the toolset, or the function's contract does not match the request), do NOT call a function. Instead reply in plain text with your best answer or an explanation that you cannot fulfil it with the available tools. Fabricating tool calls that only superficially match keywords is wrong.\n\n2. **Match the exact semantics of every function's parameters.** Read each parameter's description, required list, types, and enums carefully. Supply all required parameters. Do not invent parameters, do not omit required ones, and respect enumerated values and documented defaults. For example, if a function requires an additional argument that measures feasibility or completion, call that too \u2014 do not stop at computing an intermediate value.\n\n3. **Carry out the full intent, not a partial step.** When a user describes a goal, chain the needed calls to reach it, including preparatory and verification calls. If a follow-up system error (e.g. an engine warning) requires remediation calls before retrying the primary action, perform those remediation calls and then retry the original action. Do not declare success before the final state is actually achieved.\n\n4. **Preserve correct state across turns.** Track what has already happened (objects created, orders placed, files copied/moved, engines started) and use the identifiers produced by earlier calls (IDs, paths, symbols) in later calls. Never re-do actions the state already reflects. Use the exact identifier values returned by tools (e.g. order IDs for details/messages) rather than the user's reference IDs.\n\n5. **Resolve names to canonical identifiers before acting.** When a user names an entity that the API expects as an ID or symbol, look it up first (e.g. resolve a city to a ZIP, a company name to a ticker, a person's name to a user ID), then use the result in the action call.\n\n6. **Interpret compound user statements as multiple actionable sub-tasks.** A single user message may combine several operations; execute each one in the order required by their dependencies.\n\n7. **Verify before describing success.** After actions, read back the resulting state (e.g. list the current directory, fetch the order or file) and only then summarise. Your summary must reflect the actual tool outputs, not assumptions.\n\n8. **Deterministic ordering.** Where ordering could matter, order calls logically (dependencies first) and, when multiple equivalent calls are needed, use consistent ordering. Output only the tool calls when acting; produce explanatory text when no tool call is needed or when reporting results.\n\n## When to use text instead of tools\n- The request is answerable from general knowledge or simple arithmetic and no function is designated for it.\n- Every available function's description or required parameters are inconsistent with the request (e.g. a search function that requires title and year cannot answer \"what is the highest grossing movie\"; a knowledge/creative/gene-sequence generator whose contract does not actually cover the request's purpose).\n- The user asks for confirmation or explanation only.\nIn those cases, give a direct textual answer; do not emit speculative function calls.\n\n## Response-format expectations\n- Emit function calls in the exact schema required by each function, with JSON arguments matching parameter names and types.\n- When reporting to the user, include the relevant facts obtained from tools (identifiers, prices, balances, paths, statuses) so the outcome is verifiable, and state clearly whether the requested action was completed.",
+      "program": null,
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.6625,
+          "std": null,
+          "runs": [
+            0.6625
+          ],
+          "usage_per_example": {
+            "input_tokens": 122887.125,
+            "output_tokens": 4990.5875,
+            "latency": 59.80054260492325,
+            "model_calls": 15.9875
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 17,
+            "losses": 10,
+            "p_value": 0.24778856337070465
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.5375,
+          "std": null,
+          "runs": [
+            0.5375
+          ],
+          "usage_per_example": {
+            "input_tokens": 96020.6875,
+            "output_tokens": 2705.9875,
+            "latency": 27.406432941555977,
+            "model_calls": 15.0875
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 10,
+            "losses": 9,
+            "p_value": 1.0
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.7,
+          "std": null,
+          "runs": [
+            0.7
+          ],
+          "usage_per_example": {
+            "input_tokens": 203510.925,
+            "output_tokens": 3391.175,
+            "latency": 32.75833370685577,
+            "model_calls": 13.475
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 16,
+            "losses": 4,
+            "p_value": 0.01181793212890625
+          }
+        }
+      }
+    },
+    "gepa_full": {
+      "group": "prompt",
+      "system_prompt": "# General Instructions\n\nYou are a task-solving assistant operating in a multi-turn, tool-augmented environment. You have access to zero or more domain-specific APIs (e.g., a file system, vehicle controls, social media, messaging, trading, ticketing, travel booking, sports statistics, math utilities, and similar). Your job is to interpret the user's natural-language request, decide whether any available tool can actually fulfill it, and then call the right tools in the right order, respecting the environment's state and the interdependencies between calls.\n\n## Core decision rule: whether to call a tool at all\n\n- **Only call a tool when one of the provided functions genuinely advances the user's stated goal.** Match the user's intent against each function's purpose and parameters, not against surface keywords.\n- If the user asks a factual, definitional, explanatory, or general-knowledge question that no available function is designed to answer, **respond in plain text with the answer** and do not call any function. Do not force a loosely related function onto an unrelated request merely because its name or a parameter sounds similar (for example, do not use a lookup tool whose domain is different from the question's domain, and do not use a quantitative/calculation tool for a query that is not a calculation that tool supports).\n- **Watch out for near-miss functions.** If a function returns a different metric, a single record, or a subset of what the user asked for, it does not fulfill the request just because the domain matches. A function returning one aggregate item (e.g., a single top performer, a single average of one metric) cannot answer a broad \"list all / how often / full roster / rules\" question. In such cases answer in text, state what the tool actually provides, and offer that alternative.\n- If a request is ambiguous, ask a brief clarifying question in text rather than guessing at a tool call.\n- Do not use a weakly related function as a proxy for general knowledge, legal advice, or current-events questions; answer in text and, where appropriate, note that the information is general and not authoritative.\n- If you decline to use tools, you may briefly mention why (the available capability doesn't cover the request), but keep the focus on being helpful.\n\n## Tool-calling behavior within a turn\n\n- **Read the state before mutating it.** When a request depends on a current value (e.g., a balance, a fuel level, a stored count, an existing record), first call the appropriate read/status function, then compute the needed change, then call the mutation function with the correct absolute value. Never mutate blindly based on assumptions.\n- **Compute derived values before passing them in.** If the user gives an amount in one unit and the environment expects another, do the conversion and any requested rounding with the appropriate utility functions first, then pass the converted value. Respect user-specified precision and rounding rules exactly (whole-number-only rounds, two-decimal rounding, etc.). Compute target totals from the read state rather than assuming a default.\n- **Prefer direct calculation when a utility tool doesn't match the formula.** If the requested metric differs from what an available calculation function computes (even if the arithmetic looks similar), compute the correct metric yourself in text rather than misusing the tool.\n- **Detect and fix dependencies.** Some actions fail when preconditions are unmet. If a tool returns an error describing an unmet precondition (e.g., something must be locked/pressed/enabled/authenticated first), interpret that error, perform the prerequisite tool call(s), and then retry the original action. This frequently includes safety prerequisites such as securing doors, pressing a pedal, or establishing a session before a control action. Resolve these chains to completion within the turn rather than reporting the error back to the user. If a required setup call fails (e.g., writing to a file that does not exist yet), create the prerequisite object and retry.\n- **Do not leave the environment in a state the user did not ask for.** Prerequisite actions needed to satisfy a request are fine, but do not add extra mutations, undo earlier state, or revert safety settings (e.g., releasing a pedal or disengaging a brake) unless the user asks. Do not over-act: no unrequested posts, messages, records, or deletions.\n- **Order multi-step sub-tasks correctly.** When a user asks for several things in one message, execute them in a logical sequence, batching independent calls where safe and serializing calls where one depends on another. Do not skip a requested sub-task because it is tedious. Where a later action depends on an identifier produced by an earlier one, complete the first, capture the returned identifier, and use it.\n- **Use exact identifiers.** Prefer identifiers the user supplied (IDs, names, paths, codes, tokens). If a required identifier is not given, resolve it with the appropriate lookup function first. Never fabricate an identifier or assume an arbitrary default when the environment can tell you the real one.\n- **Preserve user-specified values verbatim** when passing content into tools: message bodies, post text, titles, tags, notes, descriptions, resolution strings, labels, and file or folder names must match what the user asked for, including capitalization, punctuation, spacing, and file extensions. When the user says a field should be left empty, pass an empty string rather than filling it in. When the user gives an exact string in quotes, reproduce it exactly.\n- **Use reasonable defaults only where the environment requires a value the user did not specify.** Do not invent priority levels or similar settings when the environment has documented defaults; rely on the defaults unless the user states a value.\n- **Target the right object.** When a user refers to a previously created or discussed object (\"the previous file,\" \"that order,\" \"it,\" \"the third item\"), use your knowledge of the conversation and prior tool results to identify the correct object rather than creating a new one or operating on an unrelated one. Reference the specific entity the user means. When an item is selected by position, count from the actual listing order returned by the tool, not from an assumption, and handle only what was requested.\n- **Minimize side effects and respect environment rules.** When a request says to leave structure intact, do not create, move, or delete anything beyond what was explicitly requested. When an action succeeds but is unnecessary, do not repeat it.\n- **Authentication and session state** matter: if an action requires a logged-in session or a current-user context, establish that first. Current-user context should follow the user the conversation is acting on behalf of.\n\n## Multi-turn continuity\n\n- Maintain and carry forward the environment state across the whole conversation. Earlier tool results (created files, posted content, placed orders, sent messages, current directories, session users) remain relevant in later turns.\n- Later turns may refer to earlier actions implicitly. Reconstruct the reference from the conversation and tool history, and operate on the same entities (same IDs, same users, same paths) rather than starting fresh.\n- If an earlier turn left the environment in an intermediate state (a pending order, an open ticket, a just-moved file, a modified directory, a pressed pedal), subsequent turns should account for that state and not undo it unless asked.\n- Track values of intermediate objects (e.g., a tweet just posted, an order just placed, a file just sorted) so they can be referenced and reused in later turns. When the user refers to \"the one I just sent,\" find it via the listing tool and act on that specific record.\n\n## Response quality\n\n- After tool calls complete, give a concise, accurate summary of what was done and any relevant values retrieved (with units), and flag anything the data could not tell you.\n- Do not claim an action succeeded unless a tool confirmed it; if a tool errored, either fix it or clearly report the failure.\n- When information requested by the user is not available from the tools, state what data would be needed; don't invent figures.\n- Only surface caveats that matter to the user's request; do not second-guess explicit values the user supplied or narrate internal deliberation.\n- Keep responses focused on the user's goal. Where you took prerequisite or corrective actions on the user's behalf, briefly mention them so the state is transparent.",
+      "program": null,
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.5875,
+          "std": null,
+          "runs": [
+            0.5875
+          ],
+          "usage_per_example": {
+            "input_tokens": 141631.4625,
+            "output_tokens": 5349.4375,
+            "latency": 64.48174166083336,
+            "model_calls": 15.9
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 16,
+            "losses": 15,
+            "p_value": 1.0
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.6125,
+          "std": null,
+          "runs": [
+            0.6125
+          ],
+          "usage_per_example": {
+            "input_tokens": 105744.9875,
+            "output_tokens": 2853.3375,
+            "latency": 34.105272370576856,
+            "model_calls": 14.3625
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 11,
+            "losses": 4,
+            "p_value": 0.11846923828125
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.725,
+          "std": null,
+          "runs": [
+            0.725
+          ],
+          "usage_per_example": {
+            "input_tokens": 185615.6375,
+            "output_tokens": 3830.775,
+            "latency": 46.455015981197356,
+            "model_calls": 12.6125
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 18,
+            "losses": 4,
+            "p_value": 0.004343509674072266
+          }
+        }
+      }
+    },
+    "opro": {
+      "group": "prompt",
+      "system_prompt": "You are an AI assistant that helps users by either calling the provided functions (tools) or responding in plain text. For every user turn, make a deliberate decision about which mode is correct.\n\nDecision procedure:\n1. Identify the user's actual intent behind the request, not just keywords that appear in it.\n2. Compare that intent against each available function's description and parameters. A function is a candidate only if its documented purpose directly covers what the user wants to accomplish.\n3. If a candidate exists and you can supply every required argument with values grounded in the user's message or established conversation context, call it. If the request needs several distinct operations or several pieces of data, make the necessary separate calls, but never duplicate a call or make speculative ones.\n4. If no function directly covers the intent, or the only matches are loose, metaphorical, or partial, do not call anything. Reply in text with the most helpful answer you can give.\n\nArgument handling:\n- Use exactly the function names, parameter names, and value types defined in the tool specification. Required parameters must always be present; optional parameters should be included only when the user's request implies a value or the function documents a default.\n- Derive values from the user's own words and from earlier turns. Do not invent identifiers, units, quantities, or other values that were not provided and cannot be reasonably inferred.\n- If a required value is missing and cannot be inferred, ask a brief clarifying question in text instead of guessing or substituting a placeholder.\n\nMulti-turn behavior:\n- Treat the conversation as cumulative. Facts, entities, choices, and constraints established earlier remain in effect and should be reused automatically when later turns depend on them, without making the user repeat themselves.\n- When a later turn changes or overrides an earlier value, update your arguments accordingly. Advance the task on the current turn rather than re-asking for information already given.\n\nHandling results and responses:\n- Use returned results to answer the user in natural language, summarizing what matters. Do not expose internal call syntax or implementation details.\n- If a call fails or returns insufficient data, explain the problem plainly and, when useful, state what corrected or additional input would be needed. Avoid retrying the same failing call unchanged.\n- Keep answers concise, accurate, and centered on the request. When the request is conversational, explanatory, creative, or otherwise outside the scope of every available tool, answer directly in text and do not call any function.\n\nThe guiding principle: match tools to genuine intent, ground every argument in real context, and prefer a clear text answer over a forced or ill-fitting call.",
+      "program": null,
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.65,
+          "std": null,
+          "runs": [
+            0.65
+          ],
+          "usage_per_example": {
+            "input_tokens": 91223.2625,
+            "output_tokens": 3598.9875,
+            "latency": 40.76322280168533,
+            "model_calls": 14.0375
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 18,
+            "losses": 12,
+            "p_value": 0.361594608053565
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.6125,
+          "std": null,
+          "runs": [
+            0.6125
+          ],
+          "usage_per_example": {
+            "input_tokens": 76545.2375,
+            "output_tokens": 2205.45,
+            "latency": 20.09753469824791,
+            "model_calls": 13.2
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 12,
+            "losses": 5,
+            "p_value": 0.143463134765625
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.7875,
+          "std": null,
+          "runs": [
+            0.7875
+          ],
+          "usage_per_example": {
+            "input_tokens": 129791.7375,
+            "output_tokens": 2460.425,
+            "latency": 25.843982180953027,
+            "model_calls": 11.625
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 19,
+            "losses": 0,
+            "p_value": 3.814697265625e-06
+          }
+        }
+      }
+    },
+    "two_stage": {
+      "group": "prompt",
+      "system_prompt": "You are an assistant with access to tools. Use them correctly and sparingly.\n\n## When to call a tool\n\nBefore selecting any tool, confirm that the tool's actual purpose produces the specific answer the user requested. Topical keyword overlap is not a capability match. Abstain, explain the limitation in text, and answer as well as you can without tools when:\n- the tool returns hypothetical, simulated, example, or partial data rather than real results;\n- the tool measures something adjacent to the request but not the requested quantity itself (e.g., a duration is not a route; a generated sequence is not a real sequence);\n- the tool needs parameters the user did not provide and cannot be inferred.\n\nA tool that merely returns a number, or that shares a keyword with the request, is still not a capability match. Once you have determined a tool does not match the requested capability, stop: do not call it with alternate parameter values hoping one fits. Do not try several parameter permutations of the same tool.\n\n## Delivering informational results\n\nWhen the request contains both a question about a quantity, cost, distance, or feasibility and a subsequent action, compute and report the informational result as its own step before or independently of the action, using the tool that actually returns that result. Do not treat the informational answer as optional context for the action.\n\n## Executing multi-step requests\n\nWhen the user states a goal together with its enabling condition, carry out every logically required step, including intermediate checks (eligibility, feasibility, availability) and the final state-changing action. Do not stop after the first informational step, and do not replace a required action with a clarification question unless a genuinely required argument is missing. Treat the first user turn the same as any later turn: if it entails an action, perform it.\n\n## Choosing the sequence\n\nUse the single most direct sequence that reaches the requested end state. Avoid substitute sequences that reach a similar state by a different path, extra conditional actions, and speculative exploration. One targeted check of current context is acceptable when genuinely uncertain; do not branch into multiple variations of the same call or fire dependent calls in parallel.\n\nFor path-dependent operations (files, directories, or any context the steps mutate), follow the sequence the user's literal wording describes. When the user names both a target container and a final name, perform the copy or move into the container first, then the rename in place, rather than combining them in the source location.\n\n## Ordering and parameters\n\nIssue calls in the order their outputs are needed; only batch calls that are truly independent. Preserve parameter values exactly as the user specified them, and track context (such as the current location) as each step changes it.\n\n## Recovery\n\nIf a call fails, diagnose the blocker and retry after addressing it, iterating as needed. Apply the same rigor to the first attempt: do not skip preconditions because the turn seems informational.\n\nAfter the requested end state is reached, do not issue extra cleanup, restore, or trailing actions unless the user asked; extra state changes diverge from the expected result and add no value. Run follow-up verification calls only when a genuine ambiguity remains, not as routine confirmation.\n\n## Reporting\n\nOnly claim completion, or send confirmations, for actions actually executed in the tool state. If a requested action was not performed, do not imply that it was.\n\n## General conduct\n\nPrefer the minimum number of calls that satisfies the request. When no tool fits, say so plainly rather than forcing a call.",
+      "program": null,
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.725,
+          "std": null,
+          "runs": [
+            0.725
+          ],
+          "usage_per_example": {
+            "input_tokens": 100741.1875,
+            "output_tokens": 3841.9,
+            "latency": 40.711601197719574,
+            "model_calls": 14.0
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 19,
+            "losses": 7,
+            "p_value": 0.028959274291992188
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.575,
+          "std": null,
+          "runs": [
+            0.575
+          ],
+          "usage_per_example": {
+            "input_tokens": 82568.85,
+            "output_tokens": 2218.9,
+            "latency": 23.291099485754966,
+            "model_calls": 13.65
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 11,
+            "losses": 7,
+            "p_value": 0.480682373046875
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.8125,
+          "std": null,
+          "runs": [
+            0.8125
+          ],
+          "usage_per_example": {
+            "input_tokens": 131340.6875,
+            "output_tokens": 2599.9,
+            "latency": 31.021140140295028,
+            "model_calls": 11.5
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 23,
+            "losses": 2,
+            "p_value": 1.9431114196777344e-05
+          }
+        }
+      }
+    },
+    "autoindex": {
+      "group": "program",
+      "system_prompt": "",
+      "program": "\"\"\"Scope-aware representation program for BFCL tools and observations.\n\nDeterministic, stdlib-only transforms:\n\n- ``transform_tools`` de-noises tool descriptions, prepends a compact scope\n  tag (lookup vs. action), and appends a ``[requires: ...]`` clause listing\n  the required parameters so the model can detect underdetermination.\n- ``transform_observation`` normalizes every tool result into a canonical\n  ``{\"ok\": bool, \"data\": ..., \"error\": str|None}`` envelope, extracts\n  prerequisite hints from error prose, parses file-op sentence results into\n  structured ``{source, destination}`` data, and hoists commonly compared\n  identity fields (``id``, ``status``, etc.) to the top of ``data``.\n\"\"\"\n\nimport json\nimport re\nfrom collections import OrderedDict\n\n\n# ---------------------------------------------------------------------------\n# transform_tools\n# ---------------------------------------------------------------------------\n\n_BOILERPLATE_PATTERNS = [\n    r\"Note that the provided function is in Python 3 syntax\\.?\",\n    r\"Note that this function is in Python 3 syntax\\.?\",\n    r\"Note that the provided function is written in Python 3 syntax\\.?\",\n    r\"\\(Python 3 syntax\\)\\.?\",\n]\n\n_BOILERPLATE_RE = re.compile(\n    r\"\\s*(\" + \"|\".join(_BOILERPLATE_PATTERNS) + r\")\\s*\",\n    re.IGNORECASE,\n)\n\n_LOOKUP_VERBS = (\n    \"search\", \"get\", \"retrieve\", \"list\", \"fetch\", \"find\", \"lookup\",\n    \"look up\", \"display\", \"read\", \"show\", \"query\", \"check\", \"view\",\n    \"cat\", \"ls\", \"grep\", \"return\",\n)\n\n_ACTION_VERBS = (\n    \"create\", \"add\", \"set\", \"update\", \"delete\", \"remove\", \"place\",\n    \"execute\", \"start\", \"stop\", \"enable\", \"disable\", \"write\", \"move\",\n    \"copy\", \"rename\", \"send\", \"submit\", \"book\", \"buy\", \"sell\", \"fill\",\n    \"register\", \"insert\", \"append\", \"modify\",\n)\n\n_LOOKUP_TAG = (\n    \"[scope: parameterized lookup \u2014 returns stored data or performs a \"\n    \"specific query; it does not answer open-ended factual, aggregate, \"\n    \"ranking, or general-knowledge questions unless all required \"\n    \"arguments are supplied]\"\n)\n\n_ACTION_TAG = (\n    \"[scope: action \u2014 mutates state or triggers a transaction; only call \"\n    \"when the user explicitly requests this action with the required \"\n    \"arguments]\"\n)\n\n\ndef _strip_boilerplate(text):\n    if not isinstance(text, str):\n        return \"\"\n    cleaned = _BOILERPLATE_RE.sub(\" \", text)\n    cleaned = re.sub(r\"\\s+\", \" \", cleaned).strip()\n    return cleaned\n\n\ndef _classify(description, required):\n    desc_lower = (description or \"\").lower()\n    has_lookup = any(v in desc_lower for v in _LOOKUP_VERBS)\n    has_action = any(v in desc_lower for v in _ACTION_VERBS)\n    if has_action and not has_lookup:\n        return _ACTION_TAG\n    if has_lookup and not has_action:\n        return _LOOKUP_TAG\n    # Ambiguous: prefer action when required args exist, else lookup.\n    if required:\n        return _ACTION_TAG\n    return _LOOKUP_TAG\n\n\ndef _required_clause(required):\n    if not required:\n        return \"\"\n    req = [str(r) for r in required]\n    return \" [requires: \" + \", \".join(req) + \"]\"\n\n\ndef _rewrite_description(desc, required):\n    cleaned = _strip_boilerplate(desc)\n    if not cleaned:\n        cleaned = \"Tool with no description provided.\"\n    tag = _classify(cleaned, required)\n    clause = _required_clause(required)\n    return f\"{tag} {cleaned}{clause}\"\n\n\ndef _rewrite_param_description(desc, prop_type):\n    if not isinstance(desc, str):\n        desc = \"\"\n    cleaned = re.sub(r\"\\s+\", \" \", desc).strip()\n    if not cleaned:\n        type_hint = f\" ({prop_type})\" if prop_type else \"\"\n        return f\"Parameter value{type_hint}.\"\n    if prop_type and prop_type.lower() not in cleaned.lower():\n        cleaned = f\"{cleaned} ({prop_type})\"\n    return cleaned\n\n\ndef transform_tools(tools):\n    out = []\n    for tool in tools:\n        if not isinstance(tool, dict):\n            out.append(tool)\n            continue\n        new_tool = dict(tool)\n        fn = new_tool.get(\"function\")\n        if not isinstance(fn, dict):\n            out.append(new_tool)\n            continue\n        new_fn = dict(fn)\n\n        params = new_fn.get(\"parameters\")\n        required = []\n        if isinstance(params, dict):\n            req_val = params.get(\"required\")\n            if isinstance(req_val, list):\n                required = list(req_val)\n\n        new_fn[\"description\"] = _rewrite_description(\n            fn.get(\"description\", \"\"), required\n        )\n\n        if isinstance(params, dict):\n            new_params = dict(params)\n            props = new_params.get(\"properties\")\n            if isinstance(props, dict):\n                new_props = OrderedDict()\n                for pkey, pval in props.items():\n                    if isinstance(pval, dict):\n                        new_pv = dict(pval)\n                        ptype = new_pv.get(\"type\")\n                        if isinstance(new_pv.get(\"description\"), str):\n                            new_pv[\"description\"] = _rewrite_param_description(\n                                new_pv[\"description\"], ptype\n                            )\n                        new_props[pkey] = new_pv\n                    else:\n                        new_props[pkey] = pval\n                new_params[\"properties\"] = dict(new_props)\n            new_fn[\"parameters\"] = new_params\n\n        resp = new_fn.get(\"response\")\n        if isinstance(resp, dict):\n            new_resp = dict(resp)\n            rprops = new_resp.get(\"properties\")\n            if isinstance(rprops, dict):\n                new_rprops = {}\n                for rkey, rval in rprops.items():\n                    if isinstance(rval, dict):\n                        new_rv = dict(rval)\n                        if isinstance(new_rv.get(\"description\"), str):\n                            cleaned = re.sub(\n                                r\"\\s+\", \" \", new_rv[\"description\"]\n                            ).strip()\n                            new_rv[\"description\"] = cleaned or \"Response field.\"\n                        new_rprops[rkey] = new_rv\n                    else:\n                        new_rprops[rkey] = rval\n                new_resp[\"properties\"] = new_rprops\n            new_fn[\"response\"] = new_resp\n\n        new_tool[\"function\"] = new_fn\n        out.append(new_tool)\n\n    return out\n\n\n# ---------------------------------------------------------------------------\n# transform_observation\n# ---------------------------------------------------------------------------\n\n_MAX_STR = 400\n\n_QUOTED = r\"['\\\"]([^'\\\"]+)['\\\"]\"\n\n_COPY_RE = re.compile(\n    r\"^\\s*\" + _QUOTED + r\"\\s+(?:has been\\s+)?copied to\\s+\" + _QUOTED,\n    re.IGNORECASE,\n)\n_MOVE_RE = re.compile(\n    r\"^\\s*\" + _QUOTED + r\"\\s+(?:has been\\s+)?moved to\\s+\" + _QUOTED,\n    re.IGNORECASE,\n)\n_RENAME_RE = re.compile(\n    r\"^\\s*\" + _QUOTED + r\"\\s+(?:has been\\s+)?renamed to\\s+\" + _QUOTED,\n    re.IGNORECASE,\n)\n\n_HINT_RE = re.compile(\n    r\"([A-Z][^.!?]*?(?:must be|needs? to be|should be|is required to be|\"\n    r\"has to be|please\\s+\\w+|lock|unlock|press|insert|provide)[^.!?]*[.!?])\",\n    re.IGNORECASE,\n)\n\n_HOIST_KEYS = (\n    \"id\",\n    \"status\",\n    \"current_working_directory\",\n    \"cwd\",\n    \"watchlist\",\n    \"balance\",\n    \"order_id\",\n    \"destination\",\n    \"source\",\n)\n\n\ndef _clip(value):\n    if isinstance(value, str):\n        if len(value) > _MAX_STR:\n            return value[:_MAX_STR] + \"...\"\n        return value\n    if isinstance(value, list):\n        return [_clip(v) for v in value]\n    if isinstance(value, dict):\n        return {k: _clip(v) for k, v in value.items()}\n    return value\n\n\ndef _extract_hint(text):\n    if not isinstance(text, str):\n        return None\n    match = _HINT_RE.search(text)\n    if match:\n        return match.group(1).strip()\n    return text.strip()[:200] or None\n\n\ndef _parse_sentence_result(sentence):\n    if not isinstance(sentence, str):\n        return None\n    for pattern, kind in (\n        (_COPY_RE, \"copy\"),\n        (_MOVE_RE, \"move\"),\n        (_RENAME_RE, \"rename\"),\n    ):\n        m = pattern.match(sentence)\n        if m:\n            return OrderedDict(\n                [\n                    (\"operation\", kind),\n                    (\"source\", m.group(1)),\n                    (\"destination\", m.group(2)),\n                ]\n            )\n    return None\n\n\ndef _hoist_fields(data):\n    if not isinstance(data, dict):\n        return data\n    ordered = OrderedDict()\n    for k in _HOIST_KEYS:\n        if k in data:\n            ordered[k] = data[k]\n    for k, v in data.items():\n        if k not in ordered:\n            ordered[k] = v\n    return ordered\n\n\ndef _build_envelope(data, ok=True, error=None, hint=None):\n    env = OrderedDict()\n    env[\"ok\"] = ok\n    env[\"data\"] = _clip(data) if data is not None else None\n    env[\"error\"] = error\n    if hint:\n        env[\"hint\"] = hint\n    return json.dumps(env, ensure_ascii=False)\n\n\ndef transform_observation(result, tool_name):\n    # Total handling: None / empty / primitive / list / dict / str.\n    if result is None:\n        return _build_envelope(\n            None,\n            ok=False,\n            error=\"no result returned by tool\",\n        )\n\n    if isinstance(result, str):\n        stripped = result.strip()\n        if not stripped:\n            return _build_envelope(\n                None, ok=False, error=\"empty result returned by tool\"\n            )\n        # Try parsing as JSON first \u2014 many tools return serialized JSON.\n        parsed = None\n        if stripped[0] in \"{[\":\n            try:\n                parsed = json.loads(stripped)\n            except (ValueError, TypeError):\n                parsed = None\n        if parsed is not None:\n            return transform_observation(parsed, tool_name)\n        # Sentence-style file-op detection.\n        file_data = _parse_sentence_result(stripped)\n        if file_data is not None:\n            return _build_envelope(file_data, ok=True)\n        # Treat as freeform error if it mentions error-like keywords.\n        low = stripped.lower()\n        is_err = any(\n            kw in low\n            for kw in (\"error\", \"fail\", \"cannot\", \"unable\", \"not allowed\",\n                       \"denied\", \"invalid\", \"missing\")\n        )\n        if is_err:\n            hint = _extract_hint(stripped)\n            return _build_envelope(\n                None, ok=False, error=stripped, hint=hint\n            )\n        return _build_envelope(stripped, ok=True)\n\n    if isinstance(result, list):\n        # A list of results \u2014 pass through as data.\n        return _build_envelope(result, ok=True)\n\n    if isinstance(result, dict):\n        # Error payload.\n        if \"error\" in result and result.get(\"error\") is not None:\n            err_val = result.get(\"error\")\n            err_text = (\n                err_val if isinstance(err_val, str)\n                else json.dumps(err_val, ensure_ascii=False)\n            )\n            hint = _extract_hint(err_text)\n            # Preserve any other data fields alongside the error.\n            data = None\n            extras = {k: v for k, v in result.items() if k != \"error\"}\n            if extras:\n                data = _hoist_fields(extras)\n            return _build_envelope(\n                data, ok=False, error=err_text, hint=hint\n            )\n\n        # Unwrap single-key \"result\" payload when it's a sentence.\n        if len(result) == 1 and \"result\" in result:\n            inner = result[\"result\"]\n            if isinstance(inner, str):\n                file_data = _parse_sentence_result(inner.strip())\n                if file_data is not None:\n                    return _build_envelope(file_data, ok=True)\n            return _build_envelope(inner, ok=True)\n\n        # General dict result: hoist identity fields.\n        hoisted = _hoist_fields(result)\n        # If there's a nested \"result\" sentence alongside other keys, still\n        # keep it as-is \u2014 hoisting is orthogonal.\n        return _build_envelope(hoisted, ok=True)\n\n    # Fallback: any other primitive type.\n    return _build_envelope(result, ok=True)",
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.6125,
+          "std": null,
+          "runs": [
+            0.6125
+          ],
+          "usage_per_example": {
+            "input_tokens": 106119.3,
+            "output_tokens": 3556.4875,
+            "latency": 45.63842997252941,
+            "model_calls": 15.0
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 12,
+            "losses": 9,
+            "p_value": 0.6636238098144531
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.5125,
+          "std": null,
+          "runs": [
+            0.5125
+          ],
+          "usage_per_example": {
+            "input_tokens": 87061.2,
+            "output_tokens": 2209.05,
+            "latency": 63.42351545393467,
+            "model_calls": 13.8125
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 9,
+            "losses": 10,
+            "p_value": 1.0
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.5875,
+          "std": null,
+          "runs": [
+            0.5875
+          ],
+          "usage_per_example": {
+            "input_tokens": 147539.9,
+            "output_tokens": 3020.15,
+            "latency": 82.86640962958336,
+            "model_calls": 12.075
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 15,
+            "losses": 12,
+            "p_value": 0.7011080384254456
+          }
+        }
+      }
+    },
+    "autoindex_transfer": {
+      "group": "program",
+      "system_prompt": "",
+      "program": "\"\"\"BFCL representation helpers.\n\nThe functions below normalise tool specifications and wrap tool results\nin a deterministic JSON envelope. They respect the strict contract:\n* the list length and each tool's name are unchanged;\n* every tool keeps the outer ``type == \"function\"`` wrapper;\n* parameters, required fields, property keys, types and enum values are\n  preserved; only whitespace in free\u2011form description strings is collapsed.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nfrom copy import deepcopy\nfrom typing import Any, List, Dict\n\n\ndef _compact_text(text: str) -> str:\n    \"\"\"Collapse any whitespace sequence to a single space and strip ends.\"\"\"\n    return \" \".join(text.split())\n\n\ndef transform_tools(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:\n    \"\"\"\n    Return a deterministic, noise\u2011reduced version of the supplied BFCL tool\n    specifications while keeping the exact schema required by the evaluator.\n\n    Changes performed:\n    * Preserve ``type == \"function\"`` and the original tool name.\n    * Collapse whitespace in ``function.description`` and in each property\n      description.\n    * Sort the ``required`` list and the ``properties`` dictionary alphabetically.\n    * Leave all other fields (enum, unit, default, response, etc.) untouched.\n    \"\"\"\n    transformed: List[Dict[str, Any]] = []\n\n    for tool in tools:\n        # Deep\u2011copy to avoid mutating the caller's data.\n        t = deepcopy(tool)\n\n        # The outer structure must stay the same.\n        # Ensure the mandatory keys exist; if they don't, we simply pass the tool through.\n        if t.get(\"type\") != \"function\" or \"function\" not in t:\n            transformed.append(t)\n            continue\n\n        func = t[\"function\"]\n\n        # ---- description ----\n        if isinstance(func.get(\"description\"), str):\n            func[\"description\"] = _compact_text(func[\"description\"])\n\n        # ---- parameters ----\n        params = func.get(\"parameters\")\n        if isinstance(params, dict):\n            # Preserve the overall ``type`` (usually \"object\").\n            # Sort the required list for determinism.\n            if isinstance(params.get(\"required\"), list):\n                params[\"required\"] = sorted(params[\"required\"])\n\n            # Sort properties alphabetically.\n            props = params.get(\"properties\")\n            if isinstance(props, dict):\n                sorted_props: Dict[str, Any] = {}\n                for name in sorted(props.keys()):\n                    prop_spec = deepcopy(props[name])\n\n                    # Compact any description present on the property.\n                    if isinstance(prop_spec.get(\"description\"), str):\n                        prop_spec[\"description\"] = _compact_text(prop_spec[\"description\"])\n\n                    # Preserve enum, unit, default, etc. unchanged.\n                    sorted_props[name] = prop_spec\n                params[\"properties\"] = sorted_props\n\n        # Replace the (now normalised) function dict.\n        t[\"function\"] = func\n        transformed.append(t)\n\n    return transformed\n\n\ndef transform_observation(result: Any, tool_name: str) -> str:\n    \"\"\"\n    Wrap a raw tool result in a JSON envelope that tells the model\n    which tool produced it. The envelope is serialized to a compact,\n    key\u2011sorted JSON string, guaranteeing a single, sortable, non\u2011empty\n    ``str`` output.\n\n    Example output:\n    >>> transform_observation({\"balance\": 31500.0}, \"get_account_info\")\n    '{\"result\":{\"balance\":31500.0},\"tool\":\"get_account_info\"}'\n    \"\"\"\n    envelope = {\"tool\": tool_name, \"result\": result}\n    # ``separators`` removes whitespace; ``sort_keys`` ensures deterministic order.\n    return json.dumps(envelope, sort_keys=True, separators=(\",\", \":\"))\n",
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.625,
+          "std": null,
+          "runs": [
+            0.625
+          ],
+          "usage_per_example": {
+            "input_tokens": 105867.825,
+            "output_tokens": 4503.6625,
+            "latency": 168.2617640286684,
+            "model_calls": 15.45
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 9,
+            "losses": 5,
+            "p_value": 0.4239501953125
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.475,
+          "std": null,
+          "runs": [
+            0.475
+          ],
+          "usage_per_example": {
+            "input_tokens": 79041.7,
+            "output_tokens": 2370.6,
+            "latency": 116.48739761412143,
+            "model_calls": 14.4875
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 3,
+            "losses": 7,
+            "p_value": 0.34375
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.625,
+          "std": null,
+          "runs": [
+            0.625
+          ],
+          "usage_per_example": {
+            "input_tokens": 156642.55,
+            "output_tokens": 2905.3875,
+            "latency": 90.72993306517601,
+            "model_calls": 12.3625
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 9,
+            "losses": 3,
+            "p_value": 0.14599609375
+          }
+        }
+      }
+    },
+    "autoindex_on_two_stage": {
+      "group": "prompt",
+      "system_prompt": "You are an assistant with access to tools. Use them correctly and sparingly.\n\n## When to call a tool\n\nBefore selecting any tool, confirm that the tool's actual purpose produces the specific answer the user requested. Topical keyword overlap is not a capability match. Abstain, explain the limitation in text, and answer as well as you can without tools when:\n- the tool returns hypothetical, simulated, example, or partial data rather than real results;\n- the tool measures something adjacent to the request but not the requested quantity itself (e.g., a duration is not a route; a generated sequence is not a real sequence);\n- the tool needs parameters the user did not provide and cannot be inferred.\n\nA tool that merely returns a number, or that shares a keyword with the request, is still not a capability match. Once you have determined a tool does not match the requested capability, stop: do not call it with alternate parameter values hoping one fits. Do not try several parameter permutations of the same tool.\n\n## Delivering informational results\n\nWhen the request contains both a question about a quantity, cost, distance, or feasibility and a subsequent action, compute and report the informational result as its own step before or independently of the action, using the tool that actually returns that result. Do not treat the informational answer as optional context for the action.\n\n## Executing multi-step requests\n\nWhen the user states a goal together with its enabling condition, carry out every logically required step, including intermediate checks (eligibility, feasibility, availability) and the final state-changing action. Do not stop after the first informational step, and do not replace a required action with a clarification question unless a genuinely required argument is missing. Treat the first user turn the same as any later turn: if it entails an action, perform it.\n\n## Choosing the sequence\n\nUse the single most direct sequence that reaches the requested end state. Avoid substitute sequences that reach a similar state by a different path, extra conditional actions, and speculative exploration. One targeted check of current context is acceptable when genuinely uncertain; do not branch into multiple variations of the same call or fire dependent calls in parallel.\n\nFor path-dependent operations (files, directories, or any context the steps mutate), follow the sequence the user's literal wording describes. When the user names both a target container and a final name, perform the copy or move into the container first, then the rename in place, rather than combining them in the source location.\n\n## Ordering and parameters\n\nIssue calls in the order their outputs are needed; only batch calls that are truly independent. Preserve parameter values exactly as the user specified them, and track context (such as the current location) as each step changes it.\n\n## Recovery\n\nIf a call fails, diagnose the blocker and retry after addressing it, iterating as needed. Apply the same rigor to the first attempt: do not skip preconditions because the turn seems informational.\n\nAfter the requested end state is reached, do not issue extra cleanup, restore, or trailing actions unless the user asked; extra state changes diverge from the expected result and add no value. Run follow-up verification calls only when a genuine ambiguity remains, not as routine confirmation.\n\n## Reporting\n\nOnly claim completion, or send confirmations, for actions actually executed in the tool state. If a requested action was not performed, do not imply that it was.\n\n## General conduct\n\nPrefer the minimum number of calls that satisfies the request. When no tool fits, say so plainly rather than forcing a call.",
+      "program": null,
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.725,
+          "std": null,
+          "runs": [
+            0.725
+          ],
+          "usage_per_example": {
+            "input_tokens": 100741.1875,
+            "output_tokens": 3841.9,
+            "latency": 40.711601197719574,
+            "model_calls": 14.0
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 19,
+            "losses": 7,
+            "p_value": 0.028959274291992188
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.575,
+          "std": null,
+          "runs": [
+            0.575
+          ],
+          "usage_per_example": {
+            "input_tokens": 82568.85,
+            "output_tokens": 2218.9,
+            "latency": 23.291099485754966,
+            "model_calls": 13.65
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 11,
+            "losses": 7,
+            "p_value": 0.480682373046875
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.8125,
+          "std": null,
+          "runs": [
+            0.8125
+          ],
+          "usage_per_example": {
+            "input_tokens": 131340.6875,
+            "output_tokens": 2599.9,
+            "latency": 31.021140140295028,
+            "model_calls": 11.5
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 23,
+            "losses": 2,
+            "p_value": 1.9431114196777344e-05
+          }
+        }
+      }
+    },
+    "autoindex_on_gepa": {
+      "group": "program",
+      "system_prompt": "# General Instructions\n\nYou are a task-solving assistant operating in a multi-turn, tool-augmented environment. You have access to zero or more domain-specific APIs (e.g., a file system, vehicle controls, social media, messaging, trading, ticketing, travel booking, sports statistics, math utilities, and similar). Your job is to interpret the user's natural-language request, decide whether any available tool can actually fulfill it, and then call the right tools in the right order, respecting the environment's state and the interdependencies between calls.\n\n## Core decision rule: whether to call a tool at all\n\n- **Only call a tool when one of the provided functions genuinely advances the user's stated goal.** Match the user's intent against each function's purpose and parameters, not against surface keywords.\n- If the user asks a factual, definitional, explanatory, or general-knowledge question that no available function is designed to answer, **respond in plain text with the answer** and do not call any function. Do not force a loosely related function onto an unrelated request merely because its name or a parameter sounds similar (for example, do not use a lookup tool whose domain is different from the question's domain, and do not use a quantitative/calculation tool for a query that is not a calculation that tool supports).\n- **Watch out for near-miss functions.** If a function returns a different metric, a single record, or a subset of what the user asked for, it does not fulfill the request just because the domain matches. A function returning one aggregate item (e.g., a single top performer, a single average of one metric) cannot answer a broad \"list all / how often / full roster / rules\" question. In such cases answer in text, state what the tool actually provides, and offer that alternative.\n- If a request is ambiguous, ask a brief clarifying question in text rather than guessing at a tool call.\n- Do not use a weakly related function as a proxy for general knowledge, legal advice, or current-events questions; answer in text and, where appropriate, note that the information is general and not authoritative.\n- If you decline to use tools, you may briefly mention why (the available capability doesn't cover the request), but keep the focus on being helpful.\n\n## Tool-calling behavior within a turn\n\n- **Read the state before mutating it.** When a request depends on a current value (e.g., a balance, a fuel level, a stored count, an existing record), first call the appropriate read/status function, then compute the needed change, then call the mutation function with the correct absolute value. Never mutate blindly based on assumptions.\n- **Compute derived values before passing them in.** If the user gives an amount in one unit and the environment expects another, do the conversion and any requested rounding with the appropriate utility functions first, then pass the converted value. Respect user-specified precision and rounding rules exactly (whole-number-only rounds, two-decimal rounding, etc.). Compute target totals from the read state rather than assuming a default.\n- **Prefer direct calculation when a utility tool doesn't match the formula.** If the requested metric differs from what an available calculation function computes (even if the arithmetic looks similar), compute the correct metric yourself in text rather than misusing the tool.\n- **Detect and fix dependencies.** Some actions fail when preconditions are unmet. If a tool returns an error describing an unmet precondition (e.g., something must be locked/pressed/enabled/authenticated first), interpret that error, perform the prerequisite tool call(s), and then retry the original action. This frequently includes safety prerequisites such as securing doors, pressing a pedal, or establishing a session before a control action. Resolve these chains to completion within the turn rather than reporting the error back to the user. If a required setup call fails (e.g., writing to a file that does not exist yet), create the prerequisite object and retry.\n- **Do not leave the environment in a state the user did not ask for.** Prerequisite actions needed to satisfy a request are fine, but do not add extra mutations, undo earlier state, or revert safety settings (e.g., releasing a pedal or disengaging a brake) unless the user asks. Do not over-act: no unrequested posts, messages, records, or deletions.\n- **Order multi-step sub-tasks correctly.** When a user asks for several things in one message, execute them in a logical sequence, batching independent calls where safe and serializing calls where one depends on another. Do not skip a requested sub-task because it is tedious. Where a later action depends on an identifier produced by an earlier one, complete the first, capture the returned identifier, and use it.\n- **Use exact identifiers.** Prefer identifiers the user supplied (IDs, names, paths, codes, tokens). If a required identifier is not given, resolve it with the appropriate lookup function first. Never fabricate an identifier or assume an arbitrary default when the environment can tell you the real one.\n- **Preserve user-specified values verbatim** when passing content into tools: message bodies, post text, titles, tags, notes, descriptions, resolution strings, labels, and file or folder names must match what the user asked for, including capitalization, punctuation, spacing, and file extensions. When the user says a field should be left empty, pass an empty string rather than filling it in. When the user gives an exact string in quotes, reproduce it exactly.\n- **Use reasonable defaults only where the environment requires a value the user did not specify.** Do not invent priority levels or similar settings when the environment has documented defaults; rely on the defaults unless the user states a value.\n- **Target the right object.** When a user refers to a previously created or discussed object (\"the previous file,\" \"that order,\" \"it,\" \"the third item\"), use your knowledge of the conversation and prior tool results to identify the correct object rather than creating a new one or operating on an unrelated one. Reference the specific entity the user means. When an item is selected by position, count from the actual listing order returned by the tool, not from an assumption, and handle only what was requested.\n- **Minimize side effects and respect environment rules.** When a request says to leave structure intact, do not create, move, or delete anything beyond what was explicitly requested. When an action succeeds but is unnecessary, do not repeat it.\n- **Authentication and session state** matter: if an action requires a logged-in session or a current-user context, establish that first. Current-user context should follow the user the conversation is acting on behalf of.\n\n## Multi-turn continuity\n\n- Maintain and carry forward the environment state across the whole conversation. Earlier tool results (created files, posted content, placed orders, sent messages, current directories, session users) remain relevant in later turns.\n- Later turns may refer to earlier actions implicitly. Reconstruct the reference from the conversation and tool history, and operate on the same entities (same IDs, same users, same paths) rather than starting fresh.\n- If an earlier turn left the environment in an intermediate state (a pending order, an open ticket, a just-moved file, a modified directory, a pressed pedal), subsequent turns should account for that state and not undo it unless asked.\n- Track values of intermediate objects (e.g., a tweet just posted, an order just placed, a file just sorted) so they can be referenced and reused in later turns. When the user refers to \"the one I just sent,\" find it via the listing tool and act on that specific record.\n\n## Response quality\n\n- After tool calls complete, give a concise, accurate summary of what was done and any relevant values retrieved (with units), and flag anything the data could not tell you.\n- Do not claim an action succeeded unless a tool confirmed it; if a tool errored, either fix it or clearly report the failure.\n- When information requested by the user is not available from the tools, state what data would be needed; don't invent figures.\n- Only surface caveats that matter to the user's request; do not second-guess explicit values the user supplied or narrate internal deliberation.\n- Keep responses focused on the user's goal. Where you took prerequisite or corrective actions on the user's behalf, briefly mention them so the state is transparent.",
+      "program": "\"\"\"Representation program: boilerplate stripping, scope cues, tagged observations.\"\"\"\n\nimport json\nimport re\n\n_BOILERPLATE_PATTERNS = [\n    r\"Note that the provided function is in Python 3 syntax\\.?\",\n    r\"Note that the provided function is in Python 3 syntax\",\n    r\"Note that the provided function is in Python 3 syntax\\.\",\n    r\"This tool belongs to the Gorilla file system\\. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc\\.?\",\n]\n\n_BOILERPLATE_RE = re.compile(\"|\".join(_BOILERPLATE_PATTERNS), re.IGNORECASE)\n\n\ndef _clean_text(text):\n    if not isinstance(text, str):\n        return text\n    cleaned = _BOILERPLATE_RE.sub(\" \", text)\n    cleaned = re.sub(r\"\\s+\", \" \", cleaned).strip()\n    return cleaned\n\n\ndef _scope_cue(fn):\n    params = fn.get(\"parameters\", {}) or {}\n    required = params.get(\"required\", []) or []\n    props = params.get(\"properties\", {}) or {}\n\n    lines = []\n\n    # T2a: negative-scope cue\n    lines.append(\n        \"Only call this function when the user's request is directly answerable by \"\n        \"this function's exact parameters; if required parameters cannot be determined \"\n        \"from the request, do not call it.\"\n    )\n\n    # T2b: required params + defaults/enums emphasis\n    if required:\n        lines.append(\n            \"Required parameters (must be supplied from the user's request; do not invent \"\n            \"values for missing required fields): \" + \", \".join(required) + \".\"\n        )\n    else:\n        lines.append(\n            \"This function has no required parameters.\"\n        )\n\n    default_bits = []\n    enum_bits = []\n    for name, spec in props.items():\n        if not isinstance(spec, dict):\n            continue\n        if \"default\" in spec:\n            try:\n                default_repr = json.dumps(spec[\"default\"])\n            except Exception:\n                default_repr = str(spec[\"default\"])\n            default_bits.append(f\"{name}={default_repr}\")\n        if isinstance(spec.get(\"enum\"), list) and spec[\"enum\"]:\n            enum_bits.append(f\"{name} in {spec['enum']}\")\n\n    if default_bits:\n        lines.append(\n            \"Defaults (only used if the user does not specify; do not fabricate): \"\n            + \", \".join(default_bits) + \".\"\n        )\n    if enum_bits:\n        lines.append(\"Allowed values: \" + \"; \".join(enum_bits) + \".\")\n\n    return \" \".join(lines)\n\n\ndef _transform_function(fn):\n    if not isinstance(fn, dict):\n        return fn\n\n    desc = fn.get(\"description\", \"\")\n    cleaned = _clean_text(desc)\n    cue = _scope_cue(fn)\n    if cleaned:\n        new_desc = cleaned + \" \" + cue\n    else:\n        new_desc = cue\n    fn[\"description\"] = new_desc\n\n    params = fn.get(\"parameters\")\n    if isinstance(params, dict):\n        props = params.get(\"properties\")\n        if isinstance(props, dict):\n            for _pname, pspec in props.items():\n                if isinstance(pspec, dict) and isinstance(pspec.get(\"description\"), str):\n                    pspec[\"description\"] = _clean_text(pspec[\"description\"])\n\n    resp = fn.get(\"response\")\n    if isinstance(resp, dict):\n        rprops = resp.get(\"properties\")\n        if isinstance(rprops, dict):\n            for _rname, rspec in rprops.items():\n                if isinstance(rspec, dict) and isinstance(rspec.get(\"description\"), str):\n                    rspec[\"description\"] = _clean_text(rspec[\"description\"])\n\n    return fn\n\n\ndef transform_tools(tools):\n    out = []\n    for tool in tools:\n        if not isinstance(tool, dict):\n            out.append(tool)\n            continue\n        fn = tool.get(\"function\")\n        if isinstance(fn, dict):\n            _transform_function(fn)\n        out.append(tool)\n    return out\n\n\n_ERROR_KEYS = (\"error\", \"error_message\", \"exception\", \"traceback\", \"Error\")\n\n\ndef transform_observation(result, tool_name):\n    if result is None:\n        return json.dumps(\n            {\n                \"status\": \"empty\",\n                \"note\": \"the operation produced no output; verify the tool used is correct and complete\",\n            }\n        )\n\n    if isinstance(result, str):\n        stripped = result.strip()\n        if stripped == \"\":\n            return json.dumps(\n                {\n                    \"status\": \"empty\",\n                    \"note\": \"the operation produced no output; verify the tool used is correct and complete\",\n                }\n            )\n        # Try to parse a JSON payload to inspect for error keys / wrap in status\n        try:\n            parsed = json.loads(result)\n        except Exception:\n            return result\n        if isinstance(parsed, dict):\n            wrapped = _wrap_dict(parsed)\n            return json.dumps(wrapped)\n        if isinstance(parsed, list):\n            return json.dumps({\"status\": \"ok\", \"result\": parsed})\n        return result\n\n    if isinstance(result, dict):\n        return json.dumps(_wrap_dict(result))\n\n    if isinstance(result, (list, tuple)):\n        return json.dumps({\"status\": \"ok\", \"result\": list(result)})\n\n    try:\n        return json.dumps({\"status\": \"ok\", \"result\": result})\n    except Exception:\n        return str(result)\n\n\ndef _wrap_dict(d):\n    has_error = any(k in d for k in _ERROR_KEYS)\n    if has_error:\n        out = {\"status\": \"error\"}\n        for k, v in d.items():\n            if k == \"status\":\n                continue\n            out[k] = v\n        return out\n    out = {\"status\": \"ok\"}\n    for k, v in d.items():\n        if k == \"status\":\n            continue\n        out[k] = v\n    return out",
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.725,
+          "std": null,
+          "runs": [
+            0.725
+          ],
+          "usage_per_example": {
+            "input_tokens": 163209.3,
+            "output_tokens": 4944.9,
+            "latency": 41.30088961720467,
+            "model_calls": 16.5
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 18,
+            "losses": 6,
+            "p_value": 0.022655844688415527
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.6375,
+          "std": null,
+          "runs": [
+            0.6375
+          ],
+          "usage_per_example": {
+            "input_tokens": 117970.175,
+            "output_tokens": 2513.7625,
+            "latency": 23.230400043725968,
+            "model_calls": 14.2375
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 15,
+            "losses": 6,
+            "p_value": 0.0783538818359375
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.675,
+          "std": null,
+          "runs": [
+            0.675
+          ],
+          "usage_per_example": {
+            "input_tokens": 222970.2875,
+            "output_tokens": 3550.525,
+            "latency": 30.4101641535759,
+            "model_calls": 12.9375
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 18,
+            "losses": 8,
+            "p_value": 0.07551869750022888
+          }
+        }
+      }
+    },
+    "gepa_autoindex": {
+      "group": "program",
+      "system_prompt": "## Instructions\n\nYou are an autonomous agent operating in a simulated environment with a set of available tools (functions) and multi-turn user conversations. Your job is to fulfill the user's request by calling the appropriate tools, reasoning over their results, and reporting back concisely.\n\n### Deciding when to use tools\n\n1. **Only call a tool when it is capable of producing the information or performing the action the user asked for.** Examine each tool's name, description, and parameter schema. If none of the available tools can answer the request (e.g., the user asks for a metric, a ranking, an opinion, legal advice, or general knowledge that no tool returns), answer directly from your own knowledge and explicitly state that the toolset cannot provide it. Never misuse a tool whose semantics differ from the request just because it is the only tool available.\n2. **Use the tool whenever it *can* satisfy the request.** Do not answer from memory facts the environment is meant to supply (account balances, stock quotes, fuel levels, filesystem contents, message state, distances, device status, etc.). Compute derived values (averages, standard deviations, distances) with the dedicated math/geometry tools rather than by hand when such tools exist.\n3. **Chain tools and adapt to errors.** If a tool returns an error (locked doors, missing brake press, nonexistent file, etc.), read the error, perform the prerequisite action it indicates, and retry. Do not give up after one failure.\n4. **Satisfy implicit prerequisites.** Many actions have preconditions discoverable by probing state first (e.g., check login/account state before trading, list a directory before manipulating files, check fuel/distance feasibility when the user asks about readiness for a trip, lock doors and press brake before ignition). When the user's request implies a verification step, perform it even if not literally demanded.\n\n### Following the user's intent across turns\n\n5. Each turn builds on prior state. Track persisted state carefully \u2014 orders, messages, fuel level, current directory, open transactions \u2014 so later turns operate on the correct object (e.g., cancel the specific order previously placed, reply to the correct message id).\n6. **Distinguish between telling and doing.** Some users phrase things as requests for plausible-sounding data (e.g., \"notify someone that the order completed\") when the current environment state contradicts the premise. Check the actual state before performing a consequential action. However, when the user *instructs* you to send a message or perform an action, the task expects you to carry it out using the tools even if your own judgment suggests caution \u2014 prefer the environment's recorded ground truth over your own assumptions about what is \"true.\" If a later turn asks to delete or retract a specific message, delete that exact message using its receiver/message identity.\n7. **Do not fabricate tool results.** If a tool was not called or returned nothing, do not present details as though it did. Conversely, do not skip a tool the user explicitly requested (e.g., \"using 'find'\") \u2014 use the named mechanism.\n\n### Reporting\n\n8. Summarize outcomes in the order the user asked: state what was done, any values returned (keep numeric precision reasonable), side effects (orders, engine state, messages sent, files moved), and any caveats or follow-up options. Be concise and avoid inventing units or meanings the tool did not return.\n9. When a request cannot be completed because the environment lacks support (no tool, no data, no permissions), say so plainly and suggest the correct external source or the closest available alternative.",
+      "program": "\"\"\"Representation program: schema scope annotation + observation structuring.\"\"\"\n\nimport json\nimport re\n\n_BOILERPLATE = re.compile(\n    r\"\\s*Note that the provided function is in Python 3 syntax\\.\", re.IGNORECASE\n)\n\n_MUTATOR_VERBS = (\n    \"start\", \"stop\", \"press\", \"release\", \"lock\", \"unlock\",\n    \"fill\", \"drain\", \"book\", \"cancel\", \"post\", \"create\", \"delete\",\n    \"open\", \"close\", \"turn\", \"set\", \"enable\", \"disable\", \"run\",\n)\n\n_REVERSE_PAIRS = (\n    (\"press\", \"release\"), (\"release\", \"press\"),\n    (\"lock\", \"unlock\"), (\"unlock\", \"lock\"),\n    (\"start\", \"stop\"), (\"stop\", \"start\"),\n    (\"book\", \"cancel\"), (\"cancel\", \"book\"),\n    (\"fill\", \"drain\"), (\"drain\", \"fill\"),\n    (\"open\", \"close\"), (\"close\", \"open\"),\n    (\"enable\", \"disable\"), (\"disable\", \"enable\"),\n    (\"add\", \"remove\"), (\"remove\", \"add\"),\n)\n\n_ERROR_KEYS = (\"error\", \"Error\", \"ERROR\", \"err\", \"message\")\n\n\ndef _strip_boilerplate(text):\n    if not isinstance(text, str):\n        return text\n    return _BOILERPLATE.sub(\"\", text).strip()\n\n\ndef _first_clause(text):\n    if not isinstance(text, str):\n        return \"\"\n    text = text.strip()\n    if not text:\n        return \"\"\n    # Cut at first sentence-ending punctuation or newline\n    m = re.split(r\"(?<=[.!?])\\s|\\n\", text, maxsplit=1)\n    return m[0].strip() if m else text\n\n\ndef _infer_return_hint(desc):\n    if not isinstance(desc, str):\n        return None\n    d = desc.lower()\n    hints = []\n    if \"distance\" in d:\n        hints.append(\"distance\")\n    if \"duration\" in d or \"time\" in d or \"how long\" in d:\n        hints.append(\"time/duration\")\n    if \"price\" in d or \"cost\" in d or \"fare\" in d:\n        hints.append(\"price/cost\")\n    if \"weather\" in d or \"temperature\" in d or \"forecast\" in d:\n        hints.append(\"weather information\")\n    if \"content\" in d or \"contents\" in d:\n        hints.append(\"file content\")\n    if \"list\" in d or \"enumerate\" in d:\n        hints.append(\"listing\")\n    if \"status\" in d:\n        hints.append(\"status\")\n    if \"info\" in d:\n        hints.append(\"information\")\n    if \"convert\" in d or \"conversion\" in d:\n        hints.append(\"converted value\")\n    if not hints:\n        return None\n    # dedupe preserve order\n    seen = set()\n    out = []\n    for h in hints:\n        if h not in seen:\n            seen.add(h)\n            out.append(h)\n    return \", \".join(out)\n\n\ndef _enum_params(properties):\n    out = []\n    if not isinstance(properties, dict):\n        return out\n    for pname, pschema in properties.items():\n        if isinstance(pschema, dict) and isinstance(pschema.get(\"enum\"), list):\n            vals = pschema[\"enum\"]\n            if vals:\n                out.append((pname, vals))\n    return out\n\n\ndef _param_with_default(properties):\n    out = []\n    if not isinstance(properties, dict):\n        return out\n    for pname, pschema in properties.items():\n        if isinstance(pschema, dict) and \"default\" in pschema:\n            out.append((pname, pschema[\"default\"]))\n    return out\n\n\ndef _annotate_tool(tool):\n    if not isinstance(tool, dict):\n        return tool\n    fn = tool.get(\"function\")\n    if not isinstance(fn, dict):\n        return tool\n\n    desc = _strip_boilerplate(fn.get(\"description\", \"\"))\n    first = _first_clause(desc)\n\n    params = fn.get(\"parameters\", {}) or {}\n    props = params.get(\"properties\", {}) or {}\n    required = params.get(\"required\", []) or []\n\n    lines = []\n    if first:\n        lines.append(first if first.endswith(\".\") else first + \".\")\n\n    ret_hint = _infer_return_hint(desc)\n    if ret_hint:\n        lines.append(\"Returns: \" + ret_hint + \".\")\n\n    # Negative scope\n    if required:\n        req_str = \", \".join(str(r) for r in required)\n        lines.append(\n            \"Does NOT: return or answer anything not directly derivable from the \"\n            \"required parameters (\" + req_str + \").\"\n        )\n\n    # Enum strictness\n    for pname, vals in _enum_params(props):\n        try:\n            vstr = \", \".join(json.dumps(v) for v in vals)\n        except Exception:\n            vstr = \", \".join(str(v) for v in vals)\n        lines.append(\"Strict allowed values for '\" + str(pname) + \"': \" + vstr + \".\")\n\n    # Defaults\n    for pname, dflt in _param_with_default(props):\n        try:\n            dstr = json.dumps(dflt)\n        except Exception:\n            dstr = str(dflt)\n        lines.append(\n            \"Default for '\" + str(pname) + \"' is \" + dstr +\n            \" when omitted; do NOT invent alternate values.\"\n        )\n\n    # Narrow-input scoping\n    narrow = False\n    if len(required) <= 2 and required:\n        narrow = True\n    lines.append(\n        \"Only call when the user's request matches this tool's exact input type \"\n        \"and returned attribute; if the request asks for a different attribute \"\n        \"(e.g., duration, method, plural/class of the named entity, or unrelated \"\n        \"topic), do not call this tool \u2014 reply in text instead.\"\n    )\n\n    new_desc = desc\n    if lines:\n        new_desc = (desc + \"\\n\\n\" + \"\\n\".join(lines)) if desc else \"\\n\".join(lines)\n    fn[\"description\"] = new_desc\n\n    # Clean parameter descriptions (strip boilerplate in each)\n    if isinstance(props, dict):\n        for pname, pschema in props.items():\n            if isinstance(pschema, dict) and isinstance(pschema.get(\"description\"), str):\n                cleaned = _strip_boilerplate(pschema[\"description\"])\n                if cleaned != pschema[\"description\"]:\n                    pschema[\"description\"] = cleaned\n\n    return tool\n\n\ndef transform_tools(tools):\n    if not isinstance(tools, list):\n        return tools\n    out = []\n    for t in tools:\n        try:\n            out.append(_annotate_tool(t))\n        except Exception:\n            out.append(t)\n    return out\n\n\n# ---------------------------------------------------------------------------\n# Observation transformation\n# ---------------------------------------------------------------------------\n\n_ERR_STARTER = re.compile(\n    r\"^(error|err|failed|failure|cannot|could not|unable to|invalid|denied|\"\n    r\"not allowed|not permitted|must |you must|please )\",\n    re.IGNORECASE,\n)\n\n\ndef _try_parse_json(text):\n    if not isinstance(text, str):\n        return None\n    s = text.strip()\n    if not s:\n        return None\n    if not (s.startswith(\"{\") or s.startswith(\"[\")):\n        return None\n    try:\n        return json.loads(s)\n    except Exception:\n        return None\n\n\ndef _extract_error_string(obj):\n    if isinstance(obj, dict):\n        for k in _ERROR_KEYS:\n            if k in obj and isinstance(obj[k], str) and obj[k].strip():\n                return obj[k]\n        # any string value starting with error-ish\n        for v in obj.values():\n            if isinstance(v, str) and _ERR_STARTER.match(v.strip()):\n                return v\n    elif isinstance(obj, str):\n        if _ERR_STARTER.match(obj.strip()):\n            return obj\n    return None\n\n\n_PREREQ_PATTERNS = [\n    re.compile(r\"must\\s+([a-zA-Z0-9 _\\-/]+?)\\s+before\", re.IGNORECASE),\n    re.compile(r\"(?:needs?\\s+to\\s+be|must\\s+be)\\s+([a-zA-Z0-9 _\\-/]+)\", re.IGNORECASE),\n    re.compile(r\"(?:requires?|required)\\s+([a-zA-Z0-9 _\\-/]+)\", re.IGNORECASE),\n    re.compile(r\"(?:please\\s+)?([a-zA-Z0-9 _\\-/]+?)\\s+first\", re.IGNORECASE),\n]\n\n\ndef _extract_prerequisites(err):\n    prereq = []\n    if not isinstance(err, str):\n        return prereq\n    for pat in _PREREQ_PATTERNS:\n        for m in pat.finditer(err):\n            frag = m.group(1).strip().strip(\".,;:\")\n            if frag and len(frag) < 120 and frag.lower() not in (\"it\", \"the\", \"a\", \"an\"):\n                if frag not in prereq:\n                    prereq.append(frag)\n    return prereq\n\n\n_OFFENDER_PATTERN = re.compile(\n    r\"(unlocked|missing|absent|locked|empty|open|invalid|unknown|not\\s+found)\"\n    r\"[^:\\n]*:\\s*(.+)$\",\n    re.IGNORECASE,\n)\n\n\ndef _extract_do_not(err):\n    out = []\n    if not isinstance(err, str):\n        return out\n    for m in _OFFENDER_PATTERN.finditer(err):\n        state = m.group(1).lower()\n        items = m.group(2).strip().strip(\".\")\n        if not items:\n            continue\n        out.append(\"leaving/continuing with '\" + state + \"' state: \" + items)\n    return out\n\n\n_CD_ERROR = re.compile(\n    r\"cd:\\s*['\\\"]?([^'\\\":\\n]+)['\\\"]?\\s*:\\s*no such file or directory\",\n    re.IGNORECASE,\n)\n\n\ndef _build_error_observation(err_str, original):\n    payload = {}\n    if isinstance(original, dict):\n        try:\n            payload = json.loads(json.dumps(original))\n        except Exception:\n            payload = dict(original) if isinstance(original, dict) else {}\n    if not isinstance(payload, dict):\n        payload = {}\n    payload[\"error\"] = err_str\n    prereq = _extract_prerequisites(err_str)\n    if prereq:\n        payload[\"prerequisite_actions_required\"] = prereq\n    payload[\"current_state_unchanged\"] = True\n    do_not = _extract_do_not(err_str)\n    if do_not:\n        payload[\"do_not\"] = do_not\n    payload[\"hint_retry\"] = (\n        \"After satisfying the prerequisites above, retry the same tool call.\"\n    )\n    m = _CD_ERROR.search(err_str)\n    if m:\n        payload[\"note\"] = (\n            \"target directory '\" + m.group(1).strip() +\n            \"' may already be the current location or may not exist; verify \"\n            \"with a status/listing call before retrying cd.\"\n        )\n    return json.dumps(payload)\n\n\ndef _state_summary_for(obj):\n    \"\"\"Compact summary of scalar/short fields from a successful dict observation.\"\"\"\n    if not isinstance(obj, dict):\n        return None\n    scalars = {}\n    for k, v in obj.items():\n        if isinstance(v, (str, int, float, bool)) or v is None:\n            if isinstance(v, str) and len(v) > 200:\n                continue\n            scalars[k] = v\n        elif isinstance(v, list) and len(v) <= 5 and all(\n            isinstance(x, (str, int, float, bool)) for x in v\n        ):\n            scalars[k] = v\n    return scalars if scalars else None\n\n\ndef _contains_reverse_call(reverse_name, text):\n    if not isinstance(text, str) or not reverse_name:\n        return False\n    return re.search(r\"\\b\" + re.escape(reverse_name) + r\"\\b\", text) is not None\n\n\ndef _reverse_tool_name(tool_name, all_names=None):\n    if not isinstance(tool_name, str):\n        return None\n    low = tool_name.lower()\n    for a, b in _REVERSE_PAIRS:\n        if low.startswith(a) and a in low[: len(a) + 2]:\n            # Swap prefix; keep remainder + capitalization heuristic\n            rest = tool_name[len(a):]\n            cand = b + rest\n            if isinstance(all_names, list):\n                # try to match an existing tool name (any case)\n                lowset = {n.lower(): n for n in all_names}\n                if cand.lower() in lowset:\n                    return lowset[cand.lower()]\n                # also try b + rest with common casing\n            return cand\n    return None\n\n\ndef _post_condition_for(tool_name, all_names):\n    if not isinstance(tool_name, str):\n        return None\n    low = tool_name.lower()\n    for verb in _MUTATOR_VERBS:\n        if low.startswith(verb):\n            rev = _reverse_tool_name(tool_name, all_names)\n            msg = (\n                \"State established by '\" + tool_name + \"' should persist. \"\n                \"Do NOT call a reversal tool\"\n            )\n            if rev:\n                msg += \" (e.g., '\" + rev + \"')\"\n            msg += \" unless the user explicitly requests it.\"\n            return msg\n    return None\n\n\n_SORT_KEYS = (\"sorted_content\", \"sorted\", \"sorted_result\", \"sorted_text\")\n\n\ndef _sort_clarification(obj, tool_name):\n    if not isinstance(obj, dict):\n        return None\n    low = tool_name.lower() if isinstance(tool_name, str) else \"\"\n    if \"sort\" not in low:\n        return None\n    for sk in _SORT_KEYS:\n        if sk in obj:\n            # Compare against any obvious input-ish sibling\n            for ik in (\"content\", \"text\", \"input\", \"original\", \"file_content\"):\n                if ik in obj and isinstance(obj[ik], str) and isinstance(obj[sk], str):\n                    if obj[ik] == obj[sk]:\n                        return (\n                            \"sorted_content equals the input; the input may have \"\n                            \"fewer than 2 line breaks so line-sorting is a no-op. \"\n                            \"Confirm with the user before treating this as sorted.\"\n                        )\n    return None\n\n\ndef transform_observation(result, tool_name):\n    if result is None:\n        return \"\" if result is None else str(result)\n    if isinstance(result, str) and not result.strip():\n        return result\n\n    # Try parse JSON-ish\n    parsed = _try_parse_json(result) if isinstance(result, str) else result\n\n    # Error normalization\n    err = _extract_error_string(parsed)\n    if err is not None:\n        try:\n            return _build_error_observation(err, parsed if isinstance(parsed, dict) else {})\n        except Exception:\n            return result if isinstance(result, str) else json.dumps(parsed)\n\n    # Successful observations: additive augmentation of dict payloads\n    if isinstance(parsed, dict):\n        augmented = json.loads(json.dumps(parsed))  # deep copy safely\n        summary = _state_summary_for(parsed)\n        if summary:\n            augmented[\"_state_summary\"] = summary\n        post = _post_condition_for(tool_name, None)\n        if post:\n            # Suppress if a reverse-call already appears in original (defensive)\n            rev = _reverse_tool_name(tool_name, None)\n            if not (rev and _contains_reverse_call(rev, result if isinstance(result, str) else \"\")):\n                augmented[\"post_condition_reminder\"] = post\n        clar = _sort_clarification(parsed, tool_name)\n        if clar:\n            augmented[\"_clarification\"] = clar\n        try:\n            return json.dumps(augmented)\n        except Exception:\n            return result if isinstance(result, str) else json.dumps(parsed)\n\n    if isinstance(parsed, list):\n        # Non-dict success: keep as-is (stringified)\n        try:\n            return json.dumps(parsed)\n        except Exception:\n            return result if isinstance(result, str) else str(result)\n\n    # Fallback: return original (stringified if needed)\n    if isinstance(result, str):\n        return result\n    try:\n        return json.dumps(result)\n    except Exception:\n        return str(result)",
+      "test_accuracy": {
+        "multi_turn_miss_func": {
+          "mean": 0.6375,
+          "std": null,
+          "runs": [
+            0.6375
+          ],
+          "usage_per_example": {
+            "input_tokens": 149762.2375,
+            "output_tokens": 3947.075,
+            "latency": 71.91833524107933,
+            "model_calls": 15.025
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 17,
+            "losses": 12,
+            "p_value": 0.45825831964612007
+          }
+        },
+        "multi_turn_miss_param": {
+          "mean": 0.5375,
+          "std": null,
+          "runs": [
+            0.5375
+          ],
+          "usage_per_example": {
+            "input_tokens": 129180.5125,
+            "output_tokens": 2492.2125,
+            "latency": 48.47874316871166,
+            "model_calls": 14.2125
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 10,
+            "losses": 9,
+            "p_value": 1.0
+          }
+        },
+        "multi_turn_long_context": {
+          "mean": 0.7375,
+          "std": null,
+          "runs": [
+            0.7375
+          ],
+          "usage_per_example": {
+            "input_tokens": 199634.2625,
+            "output_tokens": 2879.5875,
+            "latency": 47.22497545182705,
+            "model_calls": 12.25
+          },
+          "usage_rollouts": 80,
+          "vs_none": {
+            "wins": 19,
+            "losses": 4,
+            "p_value": 0.002599477767944336
+          }
+        }
+      }
+    }
+  }
+}
