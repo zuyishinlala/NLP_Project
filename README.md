@@ -781,6 +781,11 @@ under 3 parallel workers on a shared server, so it is not compared here.
   with the BFCL, GEPA and two-stage prompts, i.e. it declines without long reasoning.
 - Searches cost 230 to 1,400 rollouts each; AutoIndex searches are the cheapest (232 to 528).
 
+![DeepSeek-V4.1-Flash multi-turn accuracy against search cost and extra input tokens](output/cost/cost_figure.png)
+
+DeepSeek-V4.1-Flash, `multi_turn_base`, 4-repeat means: `two_stage` is the most accurate method and one of the
+cheapest both to search for and to run.
+
 #### GLM-5.3
 
 | Method | Search rollouts | Prompt chars | multi_turn_base acc % | multi_turn_base in / out tokens | irrelevance acc % | irrelevance in / out tokens |
@@ -827,6 +832,125 @@ under 3 parallel workers on a shared server, so it is not compared here.
 | autoindex_transfer | 0 | 0 | 67.5 | 46,195 / 939 | 94.0 | 239 / 815 |
 | autoindex_on_gepa | 232 (+1408 prompt) | 6,609 | 67.8 | 53,633 / 1,186 | 93.8 | 1,647 / 270 |
 | gepa_autoindex | 1301 | 6,896 | 71.6 | 54,619 / 1,035 | 92.7 | 1,779 / 318 |
+
+## All five categories (`full_dimensions.py`)
+
+Every optimizer above trained on `multi_turn_base` and `irrelevance` only. BFCL has three more multi-turn
+categories: `multi_turn_miss_func` (a needed function is missing until a later turn), `multi_turn_miss_param`
+(the request lacks a parameter the model must ask for) and `multi_turn_long_context` (long tool outputs).
+Each has 200 examples split 80/40/80 the same way, so the held-out test set is 80 examples per category.
+`full_dimensions.py` runs two phases, one at a time:
+
+```bash
+# transfer: every saved method on the three new categories, nothing trained
+.venv/bin/python -m scripts.full_dimensions --phase transfer --models GLM-5.3 --repeats 1 --workers 3
+# trained: retrain optimizers on all five categories into run folders ending in -all5, then evaluate
+.venv/bin/python -m scripts.full_dimensions --phase trained --models DeepSeek-V4.1-Flash \
+    --methods two_stage gepa_full --repeats 1 --workers 3
+```
+
+Results go to `output/eval/<model>/report-transfer.json` and `report-trained.json`; the rollouts share
+`output/eval/<model>/rollouts.jsonl` with the repeated runs, and traces are saved for error analysis.
+Rerunning with `--repeats 3` adds two more repeats without redoing the first. Retraining is checkpointed
+and resumes after a crash. Pass `--repeats 1` to the trained phase explicitly (its default is 3).
+New-category rollouts take about twice as long as `multi_turn_base` ones, so a retraining run took
+4 to 7 hours on DeepSeek.
+
+### Transfer results (1 repeat)
+
+Accuracy (%) on the held-out test set, 80 examples per category. **Bold** with ↑/↓: a paired sign test
+against `none` gives p < 0.05. With one repeat, a single example is 1.25 points, and on
+`multi_turn_base` repeats of the same method varied by about ±5 points. Methods that kept the same prompt
+and program share rollouts ("same as").
+
+##### GLM-5.3
+
+| Method | miss_func | miss_param | long_context |
+| --- | ---: | ---: | ---: |
+| none | 63.7 | 56.2 | 67.5 |
+| bfcl | 65.0 | 56.2 | 66.2 |
+| gepa_inspired | 72.5 | 60.0 | 72.5 |
+| gepa_full | 70.0 | 57.5 | 71.2 |
+| opro | 71.2 | 51.2 | 68.8 |
+| two_stage | 61.3 | 58.8 | 66.2 |
+| autoindex | 70.0 | 55.0 | 66.2 |
+| autoindex_transfer | 72.5 | 62.5 | 73.8 |
+| autoindex_on_gepa | 70.0 | 61.3 | **81.2**↑ |
+| gepa_autoindex | 73.8 | 48.8 | 76.2 |
+
+##### DeepSeek-V4.1-Flash
+
+| Method | miss_func | miss_param | long_context |
+| --- | ---: | ---: | ---: |
+| none | 57.5 | 52.5 | 55.0 |
+| bfcl | 62.5 | 48.8 | 61.3 |
+| gepa_inspired | 66.2 | 53.8 | **70.0**↑ |
+| gepa_full | 58.8 | 61.3 | **72.5**↑ |
+| opro | 65.0 | 61.3 | **78.8**↑ |
+| two_stage | **72.5**↑ | 57.5 | **81.2**↑ |
+| autoindex | 61.3 | 51.2 | 58.8 |
+| autoindex_transfer | 62.5 | 47.5 | 62.5 |
+| autoindex_on_two_stage | same as two_stage | | |
+| autoindex_on_gepa | **72.5**↑ | 63.7 | 67.5 |
+| gepa_autoindex | 63.7 | 53.8 | **73.8**↑ |
+
+##### gpt-oss-120b
+
+| Method | miss_func | miss_param | long_context |
+| --- | ---: | ---: | ---: |
+| none | 57.5 | 51.2 | 63.7 |
+| bfcl | 56.2 | 51.2 | **52.5**↓ |
+| gepa_inspired | same as none | | |
+| gepa_full | 50.0 | 50.0 | 63.7 |
+| gepa_full_reflect_deepseek | 60.0 | 61.3 | 67.5 |
+| opro | same as none | | |
+| two_stage | 61.3 | 51.2 | 58.8 |
+| autoindex | 63.7 | 50.0 | 58.8 |
+| autoindex_transfer | 60.0 | 50.0 | 56.2 |
+| autoindex_on_gepa | same as gepa_full | | |
+| gepa_autoindex | 63.7 | 56.2 | 65.0 |
+
+- **DeepSeek-V4.1-Flash: prompts tuned on base multi-turn carry over.** `two_stage`, its best method on
+  `multi_turn_base`, is also best here: +15 points on miss_func and +26 on long_context, both significant.
+  Every reflection prompt gains significantly on long_context. AutoIndex programs alone do not.
+- **GLM-5.3: small gains.** Only `autoindex_on_gepa` on long_context is significant (+13.7). `two_stage`,
+  which hurt GLM on `multi_turn_base`, again does not help.
+- **gpt-oss-120b: no transfer.** Nothing improves significantly; the BFCL prompt hurts long_context
+  (-11.2). `gepa_full_reflect_deepseek` gains 10 points on miss_param, but not significantly.
+- miss_param is the hardest category for every model and no method improves it significantly.
+
+### Retraining on all five categories (1 repeat)
+
+`two_stage` and `gepa_full` were retrained on all five categories (folders ending in `-all5`) for
+DeepSeek-V4.1-Flash and gpt-oss-120b, then evaluated on the same test examples as the transferred
+prompts. GLM-5.3 retraining was stopped part way (its checkpoints are kept locally, so rerunning the
+trained-phase command resumes it). Accuracy (%) of the first repeat; significance as above.
+
+| DeepSeek-V4.1-Flash | base | irrelevance | miss_func | miss_param | long_context |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| none | 70.0 | 77.1 | 57.5 | 52.5 | 55.0 |
+| two_stage (transferred) | **82.5**↑ | **92.7**↑ | **72.5**↑ | 57.5 | **81.2**↑ |
+| two_stage, retrained | **86.2**↑ | **88.5**↑ | 62.5 | 61.3 | **77.5**↑ |
+| gepa_full (transferred) | **81.2**↑ | **94.8**↑ | 58.8 | 61.3 | **72.5**↑ |
+| gepa_full, retrained | **73.8**↑ | **91.7**↑ | 56.2 | 61.3 | **67.5**↑ |
+
+| gpt-oss-120b | base | irrelevance | miss_func | miss_param | long_context |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| none | 65.0 | 89.6 | 57.5 | 51.2 | 63.7 |
+| two_stage (transferred) | 68.8 | 84.4 | 61.3 | 51.2 | 58.8 |
+| two_stage, retrained | same as none (kept the empty prompt) | | | | |
+| gepa_full (transferred) | 73.8 | **93.8**↑ | 50.0 | 50.0 | 63.7 |
+| gepa_full, retrained | 68.8 | 90.6 | 50.0 | 53.8 | 63.7 |
+
+- **Retraining on the new categories did not beat transfer.** On DeepSeek, retrained `two_stage` is
+  mixed against the transferred prompt (+3.7 base, +3.8 miss_param, -10 miss_func, -3.7 long_context),
+  and retrained `gepa_full` is lower than the transferred one on most categories. The prompts learned
+  on base multi-turn already cover most of what the new categories reward.
+- On gpt-oss, retrained `two_stage` found no prompt that beat no prompt on validation and kept the empty
+  prompt; retrained `gepa_full` changes nothing significantly, as with the transferred prompts.
+- Caveats: one repeat and one search seed per method. For saved methods, the `base` and `irrelevance`
+  columns are their first repeat, so they differ from the 4-repeat means above; the sign tests use all
+  saved repeats.
 
 ## Test a direct ARC chat request
 
