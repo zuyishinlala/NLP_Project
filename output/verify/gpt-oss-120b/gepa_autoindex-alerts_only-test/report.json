@@ -1,0 +1,91 @@
+{
+  "model": "gpt-oss-120b",
+  "verifier_model": "gpt-oss-120b",
+  "base_method": "gepa_autoindex",
+  "trigger": "alerts_only",
+  "max_retries": 1,
+  "split": "test",
+  "repeats": 3,
+  "example_count": 80,
+  "results": {
+    "multi_turn_base": {
+      "mean": 0.7291666666666666,
+      "std": 0.02602082499332669,
+      "runs": [
+        0.7375,
+        0.7,
+        0.75
+      ],
+      "avg_checks": 0.575,
+      "avg_retries": 0.05416666666666667,
+      "retry_rate": 0.09420289855072464,
+      "avg_verifier_input_tokens": 1200.4375,
+      "avg_verifier_output_tokens": 160.96666666666667,
+      "avg_verifier_latency_s": 2.646866666666667,
+      "vs_none": {
+        "wins": 16,
+        "losses": 10,
+        "p_value": 0.32693958282470703
+      },
+      "rescued_vs_none": [
+        "multi_turn_base_125",
+        "multi_turn_base_13",
+        "multi_turn_base_131",
+        "multi_turn_base_168",
+        "multi_turn_base_174",
+        "multi_turn_base_180",
+        "multi_turn_base_190",
+        "multi_turn_base_199",
+        "multi_turn_base_45",
+        "multi_turn_base_58",
+        "multi_turn_base_61",
+        "multi_turn_base_67",
+        "multi_turn_base_79",
+        "multi_turn_base_8",
+        "multi_turn_base_86",
+        "multi_turn_base_98"
+      ],
+      "regressed_vs_none": [
+        "multi_turn_base_134",
+        "multi_turn_base_145",
+        "multi_turn_base_149",
+        "multi_turn_base_154",
+        "multi_turn_base_163",
+        "multi_turn_base_165",
+        "multi_turn_base_21",
+        "multi_turn_base_27",
+        "multi_turn_base_31",
+        "multi_turn_base_5"
+      ],
+      "vs_base": {
+        "wins": 12,
+        "losses": 8,
+        "p_value": 0.5034446716308594
+      },
+      "rescued_vs_base": [
+        "multi_turn_base_165",
+        "multi_turn_base_170",
+        "multi_turn_base_21",
+        "multi_turn_base_27",
+        "multi_turn_base_45",
+        "multi_turn_base_5",
+        "multi_turn_base_67",
+        "multi_turn_base_86",
+        "multi_turn_base_87",
+        "multi_turn_base_94",
+        "multi_turn_base_95",
+        "multi_turn_base_98"
+      ],
+      "regressed_vs_base": [
+        "multi_turn_base_145",
+        "multi_turn_base_154",
+        "multi_turn_base_163",
+        "multi_turn_base_31",
+        "multi_turn_base_32",
+        "multi_turn_base_36",
+        "multi_turn_base_61",
+        "multi_turn_base_66"
+      ]
+    }
+  }
+}

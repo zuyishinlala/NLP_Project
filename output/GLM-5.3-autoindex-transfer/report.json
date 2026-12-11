@@ -1,0 +1,23 @@
+{
+  "model": "GLM-5.3",
+  "categories": [
+    "multi_turn_base",
+    "irrelevance"
+  ],
+  "seed_prompt_from": null,
+  "evaluated_program": "output/DeepSeek-V4.1-Flash-autoindex/program.py",
+  "avg_test_tool_chars": {
+    "baseline": 11187.625,
+    "optimized": 13421.96590909091
+  },
+  "test_accuracy": {
+    "baseline": {
+      "multi_turn_base": 0.725,
+      "irrelevance": 0.7604166666666666
+    },
+    "optimized": {
+      "multi_turn_base": 0.8125,
+      "irrelevance": 0.8645833333333334
+    }
+  }
+}
